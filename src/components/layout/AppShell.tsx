@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -10,7 +11,6 @@ import {
   Database,
   Menu,
   RotateCcw,
-  Shield,
   Sparkles,
   Trash2,
   X,
@@ -85,22 +85,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex h-full flex-col bg-[#0B1F3A] text-white">
       {/* Institutional Brand */}
       <div className="border-b border-white/10 px-5 py-5">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#C89B3C] to-[#9E7625] shadow-sm ring-1 ring-amber-300/30">
-            <Shield className="h-5 w-5 text-[#071426]" strokeWidth={2.2} />
-          </div>
+        <div className="flex items-center gap-3.5">
+          <Image
+            src="/brasao-pmms.png"
+            alt="Brasão da Polícia Militar de Mato Grosso do Sul"
+            width={48}
+            height={56}
+            priority
+            className="h-12 w-auto shrink-0 object-contain drop-shadow-sm"
+          />
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#D9B052]">
-              PMMS • Governança
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#D9B052]">
+              PMMS
             </p>
-            <h1 className="truncate text-sm font-bold tracking-tight text-white">
+            <h1 className="truncate text-base font-bold tracking-tight text-white">
               DDE 2026–2027
             </h1>
           </div>
         </div>
-        <p className="mt-3 rounded-lg bg-white/[0.05] px-2.5 py-1.5 text-[11px] leading-snug text-slate-300 ring-1 ring-white/10">
-          Portaria Normativa Nº 002/GABCMTG/2025
-        </p>
       </div>
 
       {/* Navigation */}
@@ -222,12 +224,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Mobile Header */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-[#0B1F3A] px-4 py-3 text-white lg:hidden">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#C89B3C]">
-            <Shield className="h-4 w-4 text-[#071426]" />
-          </div>
+          <Image
+            src="/brasao-pmms.png"
+            alt="Brasão da PMMS"
+            width={32}
+            height={38}
+            priority
+            className="h-9 w-auto shrink-0 object-contain"
+          />
           <div>
-            <p className="text-xs font-bold leading-tight">PMMS • DDE 2026–2027</p>
-            <p className="text-[10px] text-slate-300">Portaria 002/GABCMTG/2025</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#D9B052] leading-tight">
+              PMMS
+            </p>
+            <p className="text-xs font-bold leading-tight text-white">
+              DDE 2026–2027
+            </p>
           </div>
         </div>
         <button
