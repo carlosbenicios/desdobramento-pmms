@@ -35,7 +35,7 @@ const NAV_ITEMS = [
   },
   {
     href: '/fontes',
-    label: 'Portaria e Fontes',
+    label: 'Fontes',
     subtitle: 'Catálogo e Bases',
     icon: BookOpen,
     badgeKey: 'sources' as const,
