@@ -1,11 +1,21 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Save, Search } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Download,
+  FileSpreadsheet,
+  Loader2,
+  Save,
+  Search,
+  Upload,
+} from 'lucide-react';
 import {
   useStrategicData,
   type UpsertMeasurementInput,
 } from '@/components/providers/StrategicDataProvider';
+import type { ParsedBatchWorkbookResult } from '@/lib/excel/dde-workbook';
 import {
   formatPeriodLabel,
   requiresBaseline,
@@ -31,11 +41,13 @@ function parseNum(raw: string): number | undefined {
 
 export function BatchEntryTable() {
   const {
+    state,
     objectiveEvaluations,
     bulkUpsertMeasurements,
     updateIndicatorConfig,
   } = useStrategicData();
 
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [selectedPeriod, setSelectedPeriod] = useState('2026-Q4');
   const [perspectiveFilter, setPerspectiveFilter] = useState<
     BscPerspective | 'all'
@@ -51,6 +63,12 @@ export function BatchEntryTable() {
   const [draftNotes, setDraftNotes] = useState<Record<string, string>>({});
   const [recordedBy, setRecordedBy] = useState('');
   const [savedBanner, setSavedBanner] = useState<string | null>(null);
+  const [xlsxBusy, setXlsxBusy] = useState<'download' | 'import' | null>(null);
+  const [importFeedback, setImportFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+    warnings?: string[];
+  } | null>(null);
 
   const flatRows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -111,8 +129,158 @@ export function BatchEntryTable() {
     setDraftSubValues(nextSubs);
     setDraftBaselines(nextBases);
     setDraftNotes(nextNotes);
-    setSavedBanner(null);
   }, [selectedPeriod, objectiveEvaluations]);
+
+  useEffect(() => {
+    setSavedBanner(null);
+  }, [selectedPeriod]);
+
+  const handleDownloadXlsx = async (includeCurrentPeriodValues: boolean) => {
+    setXlsxBusy('download');
+    setImportFeedback(null);
+    try {
+      const baselines: Record<string, number | undefined> = {};
+      const baselineSubMetrics: Record<
+        string,
+        Record<string, number> | undefined
+      > = {};
+      const responsibles: Record<string, string | undefined> = {};
+      const prefillValues: Record<string, number | undefined> = {};
+      const prefillSubValues: Record<
+        string,
+        Record<string, number> | undefined
+      > = {};
+      const prefillNotes: Record<string, string | undefined> = {};
+
+      for (const [id, cfg] of Object.entries(state.configs)) {
+        baselines[id] = cfg.baselineValue;
+        baselineSubMetrics[id] = cfg.baselineSubMetrics;
+        responsibles[id] = cfg.responsibleUnit;
+      }
+
+      if (includeCurrentPeriodValues) {
+        for (const m of state.measurements) {
+          if (m.period !== selectedPeriod) continue;
+          if (m.value !== null) prefillValues[m.indicatorId] = m.value;
+          if (m.subMetricValues) {
+            prefillSubValues[m.indicatorId] = m.subMetricValues;
+          }
+          if (m.notes) prefillNotes[m.indicatorId] = m.notes;
+        }
+      }
+
+      const response = await fetch('/api/planilha/modelo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          defaultPeriod: selectedPeriod,
+          baselines,
+          baselineSubMetrics,
+          responsibles,
+          prefillValues: includeCurrentPeriodValues ? prefillValues : undefined,
+          prefillSubValues: includeCurrentPeriodValues
+            ? prefillSubValues
+            : undefined,
+          prefillNotes: includeCurrentPeriodValues ? prefillNotes : undefined,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Falha ao gerar o arquivo Excel (.xlsx).');
+      }
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `PMMS_DDE_2026_2027_Insercao_Lote_${selectedPeriod}.xlsx`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setImportFeedback({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Erro ao baixar a planilha modelo (.xlsx).',
+      });
+    } finally {
+      setXlsxBusy(null);
+    }
+  };
+
+  const handleImportXlsx = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setXlsxBusy('import');
+    setImportFeedback(null);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const response = await fetch('/api/planilha/importar', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const payload = (await response.json()) as
+        | { ok: true; result: ParsedBatchWorkbookResult }
+        | { ok: false; error: string };
+
+      if (!response.ok || !payload.ok) {
+        throw new Error(
+          !payload.ok ? payload.error : 'Falha ao importar planilha .xlsx.'
+        );
+      }
+
+      const { measurements, baselineUpdates, responsibleUpdates, summary } =
+        payload.result;
+
+      for (const b of baselineUpdates) {
+        updateIndicatorConfig(b.indicatorId, {
+          ...(b.baselineValue !== undefined
+            ? { baselineValue: b.baselineValue }
+            : {}),
+          ...(b.baselineSubMetrics
+            ? { baselineSubMetrics: b.baselineSubMetrics }
+            : {}),
+        });
+      }
+
+      for (const r of responsibleUpdates) {
+        updateIndicatorConfig(r.indicatorId, {
+          responsibleUnit: r.responsibleUnit,
+        });
+      }
+
+      if (measurements.length > 0) {
+        bulkUpsertMeasurements(measurements);
+        // Switch table view to the first imported period if different
+        const firstPeriod = measurements[0].period;
+        if (REFERENCE_PERIODS.some((p) => p.code === firstPeriod)) {
+          setSelectedPeriod(firstPeriod);
+        }
+      }
+
+      setImportFeedback({
+        type: 'success',
+        message: `Planilha "${file.name}" importada: ${summary.measurementsCount} medição(ões) gravada(s), ${summary.baselinesCount} linha(s) de base atualizada(s) e ${summary.skippedBlankRows} linha(s) em branco ignorada(s).`,
+        warnings: summary.warnings,
+      });
+    } catch (err) {
+      setImportFeedback({
+        type: 'error',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Erro ao ler o arquivo .xlsx selecionado.',
+      });
+    } finally {
+      setXlsxBusy(null);
+    }
+  };
 
   const handleSaveAll = () => {
     const batchInputs: UpsertMeasurementInput[] = [];
@@ -192,6 +360,93 @@ export function BatchEntryTable() {
 
   return (
     <div className="space-y-4">
+      {/* Excel (.xlsx) Template Download & Import Card */}
+      <div className="rounded-2xl border border-emerald-200/80 bg-gradient-to-r from-emerald-50/90 via-white to-sky-50/70 p-4 shadow-2xs">
+        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
+              <FileSpreadsheet className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                Planilha Excel (.xlsx) para Inserção em Lote
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-600">
+                Baixe o modelo oficial já formatado com fórmulas de Meta 2027,
+                validação de períodos e 3 linhas separadas para redes sociais
+                (IND 5.1). Depois de preencher no Excel, importe o arquivo aqui.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={xlsxBusy !== null}
+              onClick={() => handleDownloadXlsx(false)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-900 shadow-2xs transition hover:bg-emerald-50 disabled:opacity-60 cursor-pointer"
+            >
+              {xlsxBusy === 'download' ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Download className="h-3.5 w-3.5 text-emerald-700" />
+              )}
+              Baixar Modelo (.xlsx)
+            </button>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              onChange={handleImportXlsx}
+              className="hidden"
+            />
+            <button
+              type="button"
+              disabled={xlsxBusy !== null}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-800 disabled:opacity-60 cursor-pointer"
+            >
+              {xlsxBusy === 'import' ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Upload className="h-3.5 w-3.5" />
+              )}
+              Importar Planilha (.xlsx)
+            </button>
+          </div>
+        </div>
+
+        {importFeedback ? (
+          <div
+            className={`mt-3 rounded-xl border px-3.5 py-2.5 text-xs ${
+              importFeedback.type === 'success'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                : 'border-red-200 bg-red-50 text-red-800'
+            }`}
+          >
+            <div className="flex items-start gap-2">
+              {importFeedback.type === 'success' ? (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+              ) : (
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+              )}
+              <div>
+                <p className="font-semibold">{importFeedback.message}</p>
+                {importFeedback.warnings &&
+                importFeedback.warnings.length > 0 ? (
+                  <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[11px] text-amber-900">
+                    {importFeedback.warnings.map((w, i) => (
+                      <li key={i}>{w}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </div>
+
       {/* Toolbar */}
       <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">

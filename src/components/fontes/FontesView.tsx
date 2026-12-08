@@ -156,7 +156,31 @@ export function FontesView() {
       </header>
 
       {/* Export & Backup Strip */}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-5 shadow-2xs">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white">
+              <FileSpreadsheet className="h-4 w-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                Modelo em Lote (.xlsx)
+              </h2>
+              <p className="text-[11px] text-slate-600">
+                Planilha Excel com fórmulas e validação
+              </p>
+            </div>
+          </div>
+          <a
+            href="/api/planilha/modelo"
+            download="PMMS_DDE_2026_2027_Insercao_Lote.xlsx"
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Baixar Planilha (.xlsx)
+          </a>
+        </div>
+
         <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
