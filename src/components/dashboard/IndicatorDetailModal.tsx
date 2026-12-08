@@ -299,14 +299,14 @@ export function IndicatorDetailModal({
             <div className="rounded-xl border border-slate-200 p-3.5">
               <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
                 <Database className="h-3.5 w-3.5 text-[#C89B3C]" />
-                Origem / Base Futura
+                Origem / Base
               </div>
               <p className="mt-1 text-xs font-bold text-slate-900">
                 Inserção Manual
                 {config.futureSourceNotes.trim() ? (
                   <span className="font-normal text-slate-500">
                     {' '}
-                    (Base futura: {config.futureSourceNotes})
+                    (Base: {config.futureSourceNotes})
                   </span>
                 ) : null}
               </p>

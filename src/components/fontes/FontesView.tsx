@@ -412,14 +412,13 @@ export function FontesView() {
             <div className="flex items-center gap-2">
               <Database className="h-4 w-4 text-[#C89B3C]" />
               <h2 className="text-base font-bold text-slate-900">
-                Mapeamento de Responsáveis e Bases de Dados Futuras
+                Mapeamento de Responsáveis e Bases
               </h2>
             </div>
             <p className="mt-0.5 text-xs text-slate-500">
               Todos os 35 indicadores operam atualmente por{' '}
-              <strong>Inserção Manual</strong>. Você já pode ajustar os setores
-              responsáveis e anotar qual base/sistema alimentará cada indicador
-              na próxima fase.
+              <strong>Inserção Manual</strong>. Os campos de setor responsável,
+              periodicidade e base são editáveis diretamente na tabela.
             </p>
           </div>
           <div className="relative w-full sm:w-64">
@@ -443,7 +442,7 @@ export function FontesView() {
                 <th className="w-48 px-3 py-3">Setor Responsável</th>
                 <th className="w-32 px-3 py-3">Periodicidade</th>
                 <th className="w-32 px-3 py-3">Modo Atual</th>
-                <th className="w-60 px-3 py-3">Base / Sistema Futuro Previsto</th>
+                <th className="w-60 px-3 py-3">Base</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -502,6 +501,7 @@ export function FontesView() {
                   <td className="px-3 py-3 align-top">
                     <input
                       type="text"
+                      aria-label={`Base de dados para ${ind.code}`}
                       value={
                         cfg?.futureSourceNotes ?? ind.suggestedFutureSource
                       }
@@ -510,8 +510,8 @@ export function FontesView() {
                           futureSourceNotes: e.target.value,
                         })
                       }
-                      placeholder="Indique a base ou sistema..."
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs text-slate-700 focus:border-[#0B1F3A] focus:bg-white focus:outline-none"
+                      placeholder="Informe a base..."
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 transition hover:border-slate-400 focus:border-[#0B1F3A] focus:outline-none"
                     />
                   </td>
                 </tr>
