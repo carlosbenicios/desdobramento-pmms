@@ -148,7 +148,7 @@ export function DashboardView() {
             </span>
           </div>
           <h1 className="mt-2 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
-            Monitoramento do Desdobramento Estratégico (DDE 2026–2027)
+            Monitoramento dos Objetivos Estratégicos (DDE 2026–2027)
           </h1>
           <p className="mt-1 text-xs text-slate-600 sm:text-sm">
             {PORTARIA_METADATA.institution} — 18 Objetivos Estratégicos • 35

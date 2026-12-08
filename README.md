@@ -1,4 +1,4 @@
-# Monitoramento do Desdobramento Estratégico (DDE 2026–2027) — PMMS
+# Monitoramento dos Objetivos Estratégicos (DDE 2026–2027) — PMMS
 
 Aplicação web institucional para acompanhamento e inserção manual dos objetivos, iniciativas, indicadores e metas estabelecidos na **Portaria Normativa Nº 002/GABCMTG/2025, de 30 de dezembro de 2025** (publicada no BCG Nº 241, de 31/12/2025) da **Polícia Militar do Estado de Mato Grosso do Sul (PMMS)**.
 
