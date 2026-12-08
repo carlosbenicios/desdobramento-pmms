@@ -28,7 +28,7 @@ const NAV_ITEMS = [
   },
   {
     href: '/insercao',
-    label: 'Inserção Manual',
+    label: 'Inserção de Dados',
     subtitle: 'Lançar Indicadores',
     icon: ClipboardEdit,
     badgeKey: 'measured' as const,
@@ -275,7 +275,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <strong>Modo Demonstração:</strong> exibindo dados simulados
                   (1º ao 3º Tri/2026) para validação visual. Ao iniciar o uso
                   real, limpe a base ou edite qualquer indicador no menu{' '}
-                  <strong>Inserção Manual</strong>.
+                  <strong>Inserção de Dados</strong>.
                 </span>
               </div>
               <div className="flex items-center gap-2">

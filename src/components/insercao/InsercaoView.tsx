@@ -74,7 +74,7 @@ export function InsercaoView() {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-md bg-[#C89B3C] px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-[#071426]">
-              MENU DE INSERÇÃO MANUAL
+              INSERÇÃO DE DADOS
             </span>
             <span className="tabular-nums text-xs font-semibold text-slate-500">
               {summary.measuredIndicators} de {summary.totalIndicators}{' '}
