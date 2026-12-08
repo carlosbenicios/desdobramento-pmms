@@ -55,6 +55,7 @@ export interface ExternalIndicatorAdapter {
 function hydrateWithDefaults(raw: Partial<StrategicStoreState>): StrategicStoreState {
   const defaults = createDefaultConfigs();
   const mergedConfigs: Record<string, IndicatorConfig> = { ...defaults };
+  const isLegacyV1 = (raw.schemaVersion ?? 1) < 2;
 
   if (raw.configs && typeof raw.configs === 'object') {
     for (const ind of ALL_INDICATORS) {
@@ -64,6 +65,7 @@ function hydrateWithDefaults(raw: Partial<StrategicStoreState>): StrategicStoreS
           ...defaults[ind.id],
           ...saved,
           indicatorId: ind.id,
+          futureSourceNotes: isLegacyV1 ? '' : (saved.futureSourceNotes ?? ''),
         };
       }
     }
@@ -93,10 +95,11 @@ export class LocalStorageStrategicRepository implements StrategicDataRepository 
         return initial;
       }
       const parsed = JSON.parse(serialized) as Partial<StrategicStoreState>;
+      const hydrated = hydrateWithDefaults(parsed);
       if (parsed.schemaVersion !== STORE_SCHEMA_VERSION) {
-        return hydrateWithDefaults(parsed);
+        this.saveState(hydrated);
       }
-      return hydrateWithDefaults(parsed);
+      return hydrated;
     } catch {
       return createDemoStoreState();
     }

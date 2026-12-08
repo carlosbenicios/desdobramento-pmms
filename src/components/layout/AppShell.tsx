@@ -172,8 +172,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </span>
           </div>
           <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">
-            Persistência local ativa. Arquitetura pronta para integração com
-            bases institucionais (SIGO, COPOM, SGP, DOF).
+            Persistência local ativa. Arquitetura pronta para integração futura
+            com bases de dados.
           </p>
           <div className="mt-3 flex gap-2">
             {state.isDemoData ? (

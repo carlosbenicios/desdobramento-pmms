@@ -5,7 +5,7 @@ import type {
   StrategicStoreState,
 } from '@/lib/domain/types';
 
-export const STORE_SCHEMA_VERSION = 1;
+export const STORE_SCHEMA_VERSION = 2;
 
 export function createDefaultConfigs(): Record<string, IndicatorConfig> {
   const configs: Record<string, IndicatorConfig> = {};

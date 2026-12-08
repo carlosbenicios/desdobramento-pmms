@@ -302,10 +302,13 @@ export function IndicatorDetailModal({
                 Origem / Base Futura
               </div>
               <p className="mt-1 text-xs font-bold text-slate-900">
-                Inserção Manual{' '}
-                <span className="font-normal text-slate-500">
-                  (Prevista: {config.futureSourceNotes})
-                </span>
+                Inserção Manual
+                {config.futureSourceNotes.trim() ? (
+                  <span className="font-normal text-slate-500">
+                    {' '}
+                    (Base futura: {config.futureSourceNotes})
+                  </span>
+                ) : null}
               </p>
             </div>
           </div>
