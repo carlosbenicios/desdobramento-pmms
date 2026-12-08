@@ -122,13 +122,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               key={item.href}
               href={item.href}
               onClick={() => setMobileMenuOpen(false)}
-              className={`group flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 transition-all ${
+              className={`group flex items-center justify-between gap-2 rounded-xl px-2.5 py-2.5 transition-all ${
                 isActive
                   ? 'bg-white/15 text-white shadow-sm ring-1 ring-white/15'
                   : 'text-slate-300 hover:bg-white/[0.07] hover:text-white'
               }`}
             >
-              <div className="flex min-w-0 items-center gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
                 <div
                   className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors ${
                     isActive
@@ -139,7 +139,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Icon className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-semibold leading-tight">
+                  <div className="truncate text-[13px] font-semibold leading-tight">
                     {item.label}
                   </div>
                   <div className="truncate text-[11px] text-slate-400 group-hover:text-slate-300">
@@ -217,7 +217,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-[#f3f5f9]">
       {/* Desktop Sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[272px] shadow-xl lg:block">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[288px] shadow-xl lg:block">
         {sidebarContent}
       </aside>
 
@@ -258,14 +258,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="fixed inset-y-0 left-0 z-50 w-[272px] shadow-2xl">
+          <div className="fixed inset-y-0 left-0 z-50 w-[288px] shadow-2xl">
             {sidebarContent}
           </div>
         </div>
       ) : null}
 
       {/* Main Content */}
-      <div className="lg:pl-[272px]">
+      <div className="lg:pl-[288px]">
         {isHydrated && state.isDemoData ? (
           <div className="border-b border-amber-200 bg-amber-50/95 px-4 py-2.5 sm:px-6 lg:px-8">
             <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
