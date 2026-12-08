@@ -3,8 +3,12 @@
 import React, { useRef, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Database,
   Download,
+  ExternalLink,
+  Eye,
   FileJson,
   FileSpreadsheet,
   FileText,
@@ -23,11 +27,14 @@ import {
 } from '@/lib/domain/portaria-002-2025';
 import type { MeasurementFrequency } from '@/lib/domain/types';
 
+const PORTARIA_PDF_URL = '/docs/portaria-002-gabcmtg-2025.pdf';
+
 export function FontesView() {
   const { state, updateIndicatorConfig, importJsonBackup, isHydrated } =
     useStrategicData();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [search, setSearch] = useState('');
+  const [showPdfViewer, setShowPdfViewer] = useState(true);
   const [importMessage, setImportMessage] = useState<{
     type: 'ok' | 'err';
     text: string;
@@ -130,6 +137,40 @@ export function FontesView() {
                 {PORTARIA_METADATA.authority}
               </span>
             </div>
+            <div className="mt-4 flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowPdfViewer(true);
+                  setTimeout(() => {
+                    document
+                      .getElementById('portaria-pdf-viewer')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }, 50);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#C89B3C] px-3.5 py-2 text-xs font-bold text-[#071426] shadow-xs transition hover:bg-[#D9B052] cursor-pointer"
+              >
+                <Eye className="h-3.5 w-3.5" />
+                Ver PDF na Íntegra
+              </button>
+              <a
+                href={PORTARIA_PDF_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3.5 py-2 text-xs font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/20"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Abrir em Nova Aba
+              </a>
+              <a
+                href={PORTARIA_PDF_URL}
+                download="Portaria_Normativa_002_GABCMTG_2025_PMMS.pdf"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3.5 py-2 text-xs font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/20"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Baixar PDF
+              </a>
+            </div>
           </div>
 
           <div className="grid shrink-0 grid-cols-3 gap-2.5 text-center">
@@ -154,6 +195,98 @@ export function FontesView() {
           </div>
         </div>
       </header>
+
+      {/* Embedded Full PDF of Portaria 002/2025 */}
+      <section
+        id="portaria-pdf-viewer"
+        className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs"
+      >
+        <div className="flex flex-col justify-between gap-3 border-b border-slate-200 bg-slate-50/80 px-5 py-4 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0B1F3A] text-[#D9B052]">
+              <FileText className="h-4 w-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                Portaria Normativa Nº 002/GABCMTG/2025 — Íntegra Oficial (PDF)
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                {PORTARIA_METADATA.publication} • Documento original assinado
+                digitalmente (ICP-Brasil)
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={PORTARIA_PDF_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              Nova aba
+            </a>
+            <a
+              href={PORTARIA_PDF_URL}
+              download="Portaria_Normativa_002_GABCMTG_2025_PMMS.pdf"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B1F3A] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#102A4C]"
+            >
+              <Download className="h-3.5 w-3.5 text-[#D9B052]" />
+              Baixar PDF
+            </a>
+            <button
+              type="button"
+              onClick={() => setShowPdfViewer((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 cursor-pointer"
+            >
+              {showPdfViewer ? (
+                <>
+                  <ChevronUp className="h-3.5 w-3.5" />
+                  Ocultar
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="h-3.5 w-3.5" />
+                  Exibir PDF
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {showPdfViewer ? (
+          <div className="bg-slate-100/80 p-3 sm:p-4">
+            <div className="overflow-hidden rounded-xl border border-slate-300 bg-white shadow-inner">
+              <iframe
+                src={`${PORTARIA_PDF_URL}#view=FitH`}
+                title="Portaria Normativa Nº 002/GABCMTG/2025 — Íntegra em PDF"
+                className="h-[720px] w-full"
+              />
+            </div>
+            <p className="mt-2 text-center text-[11px] text-slate-500">
+              Caso seu navegador não exiba PDF incorporado, clique em{' '}
+              <a
+                href={PORTARIA_PDF_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#0B1F3A] underline"
+              >
+                Abrir em Nova Aba
+              </a>{' '}
+              ou{' '}
+              <a
+                href={PORTARIA_PDF_URL}
+                download="Portaria_Normativa_002_GABCMTG_2025_PMMS.pdf"
+                className="font-semibold text-[#0B1F3A] underline"
+              >
+                Baixar PDF
+              </a>
+              .
+            </p>
+          </div>
+        ) : null}
+      </section>
 
       {/* Export & Backup Strip */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
