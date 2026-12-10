@@ -2,6 +2,7 @@ import type {
   BscPerspective,
   IndicatorDefinition,
   ReferencePeriodOption,
+  StrategicCycle,
   StrategicObjective,
 } from './types';
 
@@ -1057,3 +1058,66 @@ export const TOTAL_INITIATIVES_COUNT = STRATEGIC_OBJECTIVES.reduce(
   (acc, oe) => acc + oe.initiatives.length,
   0
 );
+
+export const DEFAULT_CYCLE_ID = 'DDE-2026-2027';
+
+export const DEFAULT_CYCLES: StrategicCycle[] = [
+  {
+    id: 'DDE-2026-2027',
+    name: 'DDE 2026–2027',
+    shortName: '2026–2027',
+    startYear: 2026,
+    endYear: 2027,
+    baselineYear: 2025,
+    normativeRef: 'Portaria Normativa Nº 002/GABCMTG/2025',
+    status: 'vigente',
+  },
+  {
+    id: 'DDE-2028-2029',
+    name: 'DDE 2028–2029',
+    shortName: '2028–2029',
+    startYear: 2028,
+    endYear: 2029,
+    baselineYear: 2027,
+    normativeRef: 'Ciclo Subsequente (Projeção Multi-Ciclo — Art. 1º, Par. único)',
+    status: 'planejamento',
+  },
+];
+
+export const PILOT_PRESET_IDS: Record<'enxuto' | 'estratificado', string[]> = {
+  enxuto: ['IND-01.1', 'IND-01.2', 'IND-02.1', 'IND-02.2'],
+  estratificado: [
+    'IND-01.1',
+    'IND-01.2',
+    'IND-02.1',
+    'IND-02.2',
+    'IND-03.1',
+    'IND-05.1',
+    'IND-07.1',
+    'IND-07.3',
+    'IND-12.2',
+    'IND-17.1',
+    'IND-18.1',
+  ],
+};
+
+export function buildReferencePeriodsForCycle(
+  cycle: StrategicCycle
+): ReferencePeriodOption[] {
+  const list: ReferencePeriodOption[] = [];
+  const start = Math.min(cycle.startYear, cycle.endYear);
+  const end = Math.max(cycle.startYear, cycle.endYear);
+  for (let year = start; year <= end; year++) {
+    const yy = String(year).slice(2);
+    for (let q = 1; q <= 4; q++) {
+      list.push({
+        code: `${year}-Q${q}`,
+        label: `${q}º Trimestre / ${year}`,
+        shortLabel: `${q}º Tri/${yy}`,
+        year,
+        kind: 'trimestral',
+      });
+    }
+  }
+  return list;
+}

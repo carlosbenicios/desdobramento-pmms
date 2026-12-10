@@ -1,6 +1,8 @@
 import {
+  DEFAULT_CYCLE_ID,
   PERSPECTIVE_META,
   PERSPECTIVE_ORDER,
+  PILOT_PRESET_IDS,
   REFERENCE_PERIODS,
   STRATEGIC_OBJECTIVES,
 } from './portaria-002-2025';
@@ -14,7 +16,41 @@ import type {
   ObjectiveEvaluation,
   StrategicStoreState,
   SubMetricEvaluation,
+  VerificationStatus,
 } from './types';
+
+export const VERIFICATION_META: Record<
+  VerificationStatus,
+  {
+    label: string;
+    shortLabel: string;
+    bgClass: string;
+    textClass: string;
+    borderClass: string;
+  }
+> = {
+  verified: {
+    label: 'Validado (PM-2/DPE)',
+    shortLabel: 'Validado',
+    bgClass: 'bg-emerald-50',
+    textClass: 'text-emerald-800',
+    borderClass: 'border-emerald-200',
+  },
+  pending_review: {
+    label: 'Pendente de Verificação',
+    shortLabel: 'Pendente Verif.',
+    bgClass: 'bg-amber-50',
+    textClass: 'text-amber-800',
+    borderClass: 'border-amber-200',
+  },
+  returned: {
+    label: 'Devolvido p/ Ajuste',
+    shortLabel: 'Devolvido',
+    bgClass: 'bg-red-50',
+    textClass: 'text-red-800',
+    borderClass: 'border-red-200',
+  },
+};
 
 export const STATUS_META: Record<
   EvaluationStatus,
@@ -126,6 +162,12 @@ export function formatIndicatorValue(
 export function formatPeriodLabel(periodCode: string, short = false): string {
   const found = REFERENCE_PERIODS.find((p) => p.code === periodCode);
   if (found) return short ? found.shortLabel : found.label;
+  // Support any YYYY-Q[1-4] period for multi-cycle
+  const quarterMatch = /^(\d{4})-Q([1-4])$/.exec(periodCode);
+  if (quarterMatch) {
+    const [, year, q] = quarterMatch;
+    return short ? `${q}º Tri/${year.slice(2)}` : `${q}º Trimestre / ${year}`;
+  }
   // Support custom YYYY-MM periods gracefully
   const monthMatch = /^(\d{4})-(\d{2})$/.exec(periodCode);
   if (monthMatch) {
@@ -612,22 +654,55 @@ export function evaluateIndicator(
   };
 }
 
+export interface EvaluationFilterOptions {
+  upToPeriod?: string;
+  cycleId?: string;
+  pilotOnly?: boolean;
+  verifiedOnly?: boolean;
+}
+
+const DEFAULT_PILOT_SET = new Set(PILOT_PRESET_IDS.estratificado);
+
 export function evaluateAllObjectives(
   state: StrategicStoreState,
-  upToPeriod?: string
+  options?: string | EvaluationFilterOptions
 ): ObjectiveEvaluation[] {
-  return STRATEGIC_OBJECTIVES.map((objective) => {
-    const indicators = objective.indicators.map((ind) => {
-      const cfg: IndicatorConfig = state.configs[ind.id] ?? {
-        indicatorId: ind.id,
-        baselineYear: 2025,
-        responsibleUnit: ind.defaultResponsible,
-        frequency: ind.defaultFrequency,
-        sourceMode: 'manual',
-        futureSourceNotes: ind.suggestedFutureSource,
-      };
-      return evaluateIndicator(ind, cfg, state.measurements, upToPeriod);
-    });
+  const opts: EvaluationFilterOptions =
+    typeof options === 'string' ? { upToPeriod: options } : (options ?? {});
+  const cycleId = opts.cycleId || state.activeCycleId || DEFAULT_CYCLE_ID;
+  const activeCycle = state.cycles?.find((c) => c.id === cycleId);
+  const configsForCycle = state.cycleConfigs?.[cycleId] ?? state.configs;
+
+  const cycleMeasurements = state.measurements.filter((m) => {
+    const mCycle = m.cycleId || DEFAULT_CYCLE_ID;
+    if (mCycle !== cycleId) return false;
+    if (opts.verifiedOnly && m.verificationStatus !== 'verified') return false;
+    return true;
+  });
+
+  const results: ObjectiveEvaluation[] = [];
+
+  for (const objective of STRATEGIC_OBJECTIVES) {
+    const candidateIndicators = objective.indicators
+      .map((ind) => {
+        const cfg: IndicatorConfig = configsForCycle[ind.id] ?? {
+          indicatorId: ind.id,
+          baselineYear: activeCycle?.baselineYear ?? 2025,
+          responsibleUnit: ind.defaultResponsible,
+          frequency: ind.defaultFrequency,
+          sourceMode: 'manual',
+          futureSourceNotes: ind.suggestedFutureSource,
+          inPilotScope: DEFAULT_PILOT_SET.has(ind.id),
+        };
+        return { ind, cfg };
+      })
+      .filter(({ cfg }) => (!opts.pilotOnly ? true : cfg.inPilotScope));
+
+    if (candidateIndicators.length === 0) continue;
+
+    const indicators = candidateIndicators.map(({ ind, cfg }) =>
+      evaluateIndicator(ind, cfg, cycleMeasurements, opts.upToPeriod)
+    );
 
     let achievedCount = 0;
     let onTrackCount = 0;
@@ -666,7 +741,7 @@ export function evaluateAllObjectives(
       overallStatus = 'on_track';
     }
 
-    return {
+    results.push({
       objective,
       indicators,
       averageProgress,
@@ -678,8 +753,10 @@ export function evaluateAllObjectives(
       criticalCount,
       pendingCount,
       overallStatus,
-    };
-  });
+    });
+  }
+
+  return results;
 }
 
 export interface DashboardSummary {
@@ -714,8 +791,10 @@ export interface DashboardSummary {
 
 export function buildDashboardSummary(
   state: StrategicStoreState,
-  objectiveEvaluations: ObjectiveEvaluation[]
+  objectiveEvaluations: ObjectiveEvaluation[],
+  options?: Omit<EvaluationFilterOptions, 'upToPeriod'>
 ): DashboardSummary {
+  const cycleId = options?.cycleId || state.activeCycleId || DEFAULT_CYCLE_ID;
   const allEvals = objectiveEvaluations.flatMap((o) => o.indicators);
   const totalIndicators = allEvals.length;
 
@@ -770,15 +849,29 @@ export function buildDashboardSummary(
     };
   });
 
-  // Distinct periods that have at least one measurement
+  // Distinct periods in the active cycle & scope
+  const visibleIndicatorIds = new Set(allEvals.map((e) => e.indicator.id));
   const distinctPeriods = Array.from(
-    new Set(state.measurements.map((m) => m.period))
+    new Set(
+      state.measurements
+        .filter((m) => {
+          if ((m.cycleId || DEFAULT_CYCLE_ID) !== cycleId) return false;
+          if (!visibleIndicatorIds.has(m.indicatorId)) return false;
+          if (options?.verifiedOnly && m.verificationStatus !== 'verified') {
+            return false;
+          }
+          return true;
+        })
+        .map((m) => m.period)
+    )
   ).toSorted((a, b) => a.localeCompare(b));
 
   const periodEvolution = distinctPeriods.map((period) => {
-    const evalsAtPeriod = evaluateAllObjectives(state, period).flatMap(
-      (o) => o.indicators
-    );
+    const evalsAtPeriod = evaluateAllObjectives(state, {
+      ...options,
+      cycleId,
+      upToPeriod: period,
+    }).flatMap((o) => o.indicators);
     const measured = evalsAtPeriod.filter((i) => i.status !== 'pending');
     const achieved = evalsAtPeriod.filter((i) => i.status === 'achieved').length;
     const avg =

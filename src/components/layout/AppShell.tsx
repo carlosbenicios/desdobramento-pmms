@@ -44,8 +44,16 @@ const NAV_ITEMS = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { state, summary, resetToEmpty, loadDemoData, isHydrated } =
-    useStrategicData();
+  const {
+    state,
+    activeCycle,
+    summary,
+    verificationStats,
+    setActiveCycle,
+    resetToEmpty,
+    loadDemoData,
+    isHydrated,
+  } = useStrategicData();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const handleConfirmClear = () => {
@@ -62,14 +70,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (!isHydrated) return null;
     if (key === 'progress') {
       return (
-        <span className="tabular-nums rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
+        <span className="tabular-nums shrink-0 whitespace-nowrap rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
           {summary.overallProgress}%
         </span>
       );
     }
     if (key === 'measured') {
       return (
-        <span className="tabular-nums rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-slate-200">
+        <span
+          className="tabular-nums shrink-0 whitespace-nowrap rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-slate-200"
+          title={
+            verificationStats.pendingCount > 0
+              ? `${verificationStats.pendingCount} medição(ões) aguardando verificação PM-2/DPE`
+              : undefined
+          }
+        >
           {summary.measuredIndicators}/{summary.totalIndicators}
         </span>
       );
@@ -83,7 +98,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-[#0B1F3A] text-white">
-      {/* Institutional Brand */}
+      {/* Institutional Brand & Cycle Switcher */}
       <div className="border-b border-white/10 px-5 py-5">
         <div className="flex items-center gap-3.5">
           <Image
@@ -94,13 +109,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             priority
             className="h-12 w-auto shrink-0 object-contain drop-shadow-sm"
           />
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#D9B052]">
               PMMS
             </p>
-            <h1 className="truncate text-base font-bold tracking-tight text-white">
-              DDE 2026–2027
-            </h1>
+            <select
+              aria-label="Selecionar ciclo estratégico"
+              value={activeCycle.id}
+              onChange={(e) => setActiveCycle(e.target.value)}
+              className="mt-1 w-full cursor-pointer truncate rounded-lg border border-white/15 bg-white/10 px-2 py-1 text-xs font-bold text-white transition hover:bg-white/15 focus:border-[#D9B052] focus:outline-none"
+            >
+              {state.cycles.map((cycle) => (
+                <option
+                  key={cycle.id}
+                  value={cycle.id}
+                  className="bg-[#0B1F3A] text-white"
+                >
+                  {cycle.name}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
       </div>
@@ -237,7 +265,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               PMMS
             </p>
             <p className="text-xs font-bold leading-tight text-white">
-              DDE 2026–2027
+              {activeCycle.name}
             </p>
           </div>
         </div>

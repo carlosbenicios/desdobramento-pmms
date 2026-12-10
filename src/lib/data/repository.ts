@@ -4,15 +4,19 @@ import {
   formatNumber,
   formatPeriodLabel,
   STATUS_META,
+  VERIFICATION_META,
 } from '@/lib/domain/calculations';
 import {
   ALL_INDICATORS,
+  DEFAULT_CYCLE_ID,
+  DEFAULT_CYCLES,
   PERSPECTIVE_META,
 } from '@/lib/domain/portaria-002-2025';
 import type {
   DataSourceMode,
   IndicatorConfig,
   MeasurementRecord,
+  StrategicCycle,
   StrategicStoreState,
 } from '@/lib/domain/types';
 import {
@@ -52,31 +56,80 @@ export interface ExternalIndicatorAdapter {
   ): Promise<MeasurementRecord[]>;
 }
 
-function hydrateWithDefaults(raw: Partial<StrategicStoreState>): StrategicStoreState {
-  const defaults = createDefaultConfigs();
-  const mergedConfigs: Record<string, IndicatorConfig> = { ...defaults };
-  const isLegacyV1 = (raw.schemaVersion ?? 1) < 2;
+function mergeCycleConfigs(
+  savedMap: Record<string, IndicatorConfig> | undefined,
+  baselineYear: number,
+  isLegacyV1: boolean
+): Record<string, IndicatorConfig> {
+  const defaults = createDefaultConfigs(baselineYear);
+  const merged: Record<string, IndicatorConfig> = { ...defaults };
 
-  if (raw.configs && typeof raw.configs === 'object') {
+  if (savedMap && typeof savedMap === 'object') {
     for (const ind of ALL_INDICATORS) {
-      const saved = raw.configs[ind.id];
+      const saved = savedMap[ind.id];
       if (saved) {
-        mergedConfigs[ind.id] = {
+        merged[ind.id] = {
           ...defaults[ind.id],
           ...saved,
           indicatorId: ind.id,
           futureSourceNotes: isLegacyV1 ? '' : (saved.futureSourceNotes ?? ''),
+          inPilotScope:
+            typeof saved.inPilotScope === 'boolean'
+              ? saved.inPilotScope
+              : defaults[ind.id].inPilotScope,
         };
       }
     }
   }
+  return merged;
+}
+
+function hydrateWithDefaults(raw: Partial<StrategicStoreState>): StrategicStoreState {
+  const isLegacyV1 = (raw.schemaVersion ?? 1) < 2;
+  const isDemo = Boolean(raw.isDemoData);
+
+  const cycles: StrategicCycle[] =
+    Array.isArray(raw.cycles) && raw.cycles.length > 0
+      ? raw.cycles
+      : DEFAULT_CYCLES.map((c) => ({ ...c }));
+
+  const activeCycleId =
+    raw.activeCycleId && cycles.some((c) => c.id === raw.activeCycleId)
+      ? raw.activeCycleId
+      : cycles[0].id || DEFAULT_CYCLE_ID;
+
+  const cycleConfigs: Record<string, Record<string, IndicatorConfig>> = {};
+  for (const cycle of cycles) {
+    const rawForCycle =
+      raw.cycleConfigs?.[cycle.id] ??
+      (cycle.id === DEFAULT_CYCLE_ID ? raw.configs : undefined);
+    cycleConfigs[cycle.id] = mergeCycleConfigs(
+      rawForCycle,
+      cycle.baselineYear,
+      isLegacyV1
+    );
+  }
+
+  const rawMeasurements = Array.isArray(raw.measurements) ? raw.measurements : [];
+  const measurements: MeasurementRecord[] = rawMeasurements.map((m) => ({
+    ...m,
+    cycleId: m.cycleId || DEFAULT_CYCLE_ID,
+    verificationStatus:
+      m.verificationStatus ?? (isDemo ? 'verified' : 'pending_review'),
+  }));
 
   return {
     schemaVersion: STORE_SCHEMA_VERSION,
-    isDemoData: Boolean(raw.isDemoData),
-    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),
-    configs: mergedConfigs,
-    measurements: Array.isArray(raw.measurements) ? raw.measurements : [],
+    isDemoData: isDemo,
+    updatedAt:
+      typeof raw.updatedAt === 'string'
+        ? raw.updatedAt
+        : new Date().toISOString(),
+    activeCycleId,
+    cycles,
+    cycleConfigs,
+    configs: cycleConfigs[activeCycleId] ?? createDefaultConfigs(),
+    measurements,
   };
 }
 
@@ -175,22 +228,31 @@ function csvEscape(value: string): string {
  * Gera relatório CSV compatível com Microsoft Excel em PT-BR (BOM UTF-8 + separador ';').
  */
 export function exportEvaluationCsv(state: StrategicStoreState): string {
-  const evaluations = evaluateAllObjectives(state);
+  const activeCycle =
+    state.cycles?.find((c) => c.id === state.activeCycleId) ??
+    DEFAULT_CYCLES[0];
+  const evaluations = evaluateAllObjectives(state, {
+    cycleId: activeCycle.id,
+  });
   const headers = [
+    'Ciclo',
     'OE',
     'Objetivo Estratégico',
     'Perspectiva',
     'Código Indicador',
     'Indicador',
-    'Meta Portaria 002/2025',
+    'Recorte Piloto PoC',
+    'Meta Oficial',
     'Responsável',
-    'Origem Atual',
-    'Linha de Base (2025)',
+    'Base',
+    `Linha de Base (${activeCycle.baselineYear})`,
     'Último Período',
     'Valor Atual',
-    'Meta Calculada 2027',
+    `Meta Calculada ${activeCycle.endYear}`,
     'Progresso (%)',
     'Status',
+    'Status Verificação (PM-2/DPE)',
+    'Verificado Por',
     'Observação Diagnóstica',
   ];
 
@@ -224,22 +286,30 @@ export function exportEvaluationCsv(state: StrategicStoreState): string {
           ? '+10% em cada métrica'
           : formatIndicatorValue(ev.indicator, ev.computedTarget);
 
+      const verificationLabel = ev.latestMeasurement
+        ? VERIFICATION_META[ev.latestMeasurement.verificationStatus].label
+        : '—';
+
       rows.push(
         [
+          activeCycle.name,
           objEval.objective.code,
           objEval.objective.title,
           persp,
           ev.indicator.code,
           ev.indicator.name,
+          ev.config.inPilotScope ? 'Sim' : 'Não',
           ev.indicator.metaLabel,
           ev.config.responsibleUnit,
-          ev.config.sourceMode === 'manual' ? 'Inserção Manual' : ev.config.sourceMode,
+          ev.config.futureSourceNotes || 'Inserção Manual',
           baseStr,
           ev.latestMeasurement ? formatPeriodLabel(ev.latestMeasurement.period) : '—',
           currentStr,
           targetStr,
           `${ev.progress}%`,
           STATUS_META[ev.status].label,
+          verificationLabel,
+          ev.latestMeasurement?.verifiedBy || '—',
           ev.statusReason,
         ]
           .map(csvEscape)

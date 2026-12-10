@@ -6,9 +6,12 @@ import {
 
 export const runtime = 'nodejs';
 
-function buildDownloadHeaders(period: string): HeadersInit {
+function buildDownloadHeaders(period: string, cycleName?: string): HeadersInit {
   const safePeriod = period.replace(/[^a-zA-Z0-9_-]/g, '');
-  const filename = `PMMS_DDE_2026_2027_Insercao_Lote_${safePeriod || 'Modelo'}.xlsx`;
+  const safeCycle = (cycleName || 'DDE_2026_2027')
+    .replace(/[^a-zA-Z0-9]+/g, '_')
+    .replace(/^_|_$/g, '');
+  const filename = `PMMS_${safeCycle}_Insercao_Lote_${safePeriod || 'Modelo'}.xlsx`;
   return {
     'Content-Type':
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -20,10 +23,14 @@ function buildDownloadHeaders(period: string): HeadersInit {
 export async function GET(request: NextRequest) {
   const period =
     request.nextUrl.searchParams.get('periodo')?.trim() || '2026-Q4';
-  const buffer = await buildBatchTemplateWorkbook({ defaultPeriod: period });
+  const cycleName = request.nextUrl.searchParams.get('ciclo')?.trim();
+  const buffer = await buildBatchTemplateWorkbook({
+    defaultPeriod: period,
+    cycleName,
+  });
   return new NextResponse(new Uint8Array(buffer), {
     status: 200,
-    headers: buildDownloadHeaders(period),
+    headers: buildDownloadHeaders(period, cycleName),
   });
 }
 
@@ -33,6 +40,11 @@ export async function POST(request: NextRequest) {
     const period = body.defaultPeriod?.trim() || '2026-Q4';
     const buffer = await buildBatchTemplateWorkbook({
       defaultPeriod: period,
+      cycleName: body.cycleName,
+      baselineYear: body.baselineYear,
+      endYear: body.endYear,
+      periodCodes: body.periodCodes,
+      onlyIndicatorIds: body.onlyIndicatorIds,
       baselines: body.baselines,
       baselineSubMetrics: body.baselineSubMetrics,
       responsibles: body.responsibles,
@@ -42,7 +54,7 @@ export async function POST(request: NextRequest) {
     });
     return new NextResponse(new Uint8Array(buffer), {
       status: 200,
-      headers: buildDownloadHeaders(period),
+      headers: buildDownloadHeaders(period, body.cycleName),
     });
   } catch (err) {
     const msg =

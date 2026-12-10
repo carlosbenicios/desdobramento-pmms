@@ -11,13 +11,17 @@ import {
   Download,
   Eye,
   Filter,
+  FlaskConical,
   Layers,
   Search,
+  ShieldCheck,
   Target,
   TrendingUp,
 } from 'lucide-react';
 import { useStrategicData } from '@/components/providers/StrategicDataProvider';
 import {
+  buildDashboardSummary,
+  evaluateAllObjectives,
   formatIndicatorValue,
   formatNumber,
   formatPeriodLabel,
@@ -34,13 +38,24 @@ import type {
   IndicatorEvaluation,
 } from '@/lib/domain/types';
 import { exportEvaluationCsv } from '@/lib/data/repository';
-import { ProgressBar, StatusBadge, TrendPill } from '@/components/ui/StatusBadge';
+import {
+  PilotBadge,
+  ProgressBar,
+  StatusBadge,
+  TrendPill,
+  VerificationBadge,
+} from '@/components/ui/StatusBadge';
 import { DashboardCharts } from './DashboardCharts';
 import { IndicatorDetailModal } from './IndicatorDetailModal';
 
 export function DashboardView() {
-  const { state, objectiveEvaluations, summary, isHydrated } =
-    useStrategicData();
+  const {
+    state,
+    activeCycle,
+    verificationStats,
+    pilotIndicatorCount,
+    isHydrated,
+  } = useStrategicData();
 
   const [selectedPerspective, setSelectedPerspective] = useState<
     BscPerspective | 'all'
@@ -48,15 +63,49 @@ export function DashboardView() {
   const [selectedStatus, setSelectedStatus] = useState<
     EvaluationStatus | 'all'
   >('all');
+  const [pilotOnly, setPilotOnly] = useState(false);
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
-  const [detailEvaluation, setDetailEvaluation] =
-    useState<IndicatorEvaluation | null>(null);
+  const [detailIndicatorId, setDetailIndicatorId] = useState<string | null>(
+    null
+  );
+
+  const scopedEvaluations = useMemo(
+    () =>
+      evaluateAllObjectives(state, {
+        cycleId: activeCycle.id,
+        pilotOnly,
+        verifiedOnly,
+      }),
+    [state, activeCycle.id, pilotOnly, verifiedOnly]
+  );
+
+  const scopedSummary = useMemo(
+    () =>
+      buildDashboardSummary(state, scopedEvaluations, {
+        cycleId: activeCycle.id,
+        pilotOnly,
+        verifiedOnly,
+      }),
+    [state, scopedEvaluations, activeCycle.id, pilotOnly, verifiedOnly]
+  );
+
+  const detailEvaluation: IndicatorEvaluation | null = useMemo(() => {
+    if (!detailIndicatorId) return null;
+    for (const obj of scopedEvaluations) {
+      const found = obj.indicators.find(
+        (i) => i.indicator.id === detailIndicatorId
+      );
+      if (found) return found;
+    }
+    return null;
+  }, [scopedEvaluations, detailIndicatorId]);
 
   const filteredObjectives = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
-    return objectiveEvaluations
+    return scopedEvaluations
       .filter((objEval) => {
         if (
           selectedPerspective !== 'all' &&
@@ -94,7 +143,7 @@ export function DashboardView() {
         };
       })
       .filter((objEval) => objEval.visibleIndicators.length > 0);
-  }, [objectiveEvaluations, selectedPerspective, selectedStatus, searchQuery]);
+  }, [scopedEvaluations, selectedPerspective, selectedStatus, searchQuery]);
 
   const toggleObjectiveCollapse = (id: string) => {
     setCollapsedIds((prev) => {
@@ -107,7 +156,7 @@ export function DashboardView() {
 
   const expandAll = () => setCollapsedIds(new Set());
   const collapseAll = () =>
-    setCollapsedIds(new Set(objectiveEvaluations.map((o) => o.objective.id)));
+    setCollapsedIds(new Set(scopedEvaluations.map((o) => o.objective.id)));
 
   const handleExportCsv = () => {
     const csv = exportEvaluationCsv(state);
@@ -115,7 +164,7 @@ export function DashboardView() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `PMMS_DDE_2026_2027_Painel_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `PMMS_${activeCycle.id}_Painel_${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -144,15 +193,18 @@ export function DashboardView() {
               PAINEL DE ACOMPANHAMENTO
             </span>
             <span className="text-xs font-medium text-slate-500">
-              {PORTARIA_METADATA.shortTitle}
+              {activeCycle.normativeRef}
             </span>
           </div>
           <h1 className="mt-2 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
-            Monitoramento dos Objetivos Estratégicos (DDE 2026–2027)
+            Monitoramento dos Objetivos Estratégicos ({activeCycle.name})
           </h1>
           <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-            {PORTARIA_METADATA.institution} — 18 Objetivos Estratégicos • 35
-            Indicadores de Desempenho
+            {PORTARIA_METADATA.institution} — {scopedSummary.totalObjectives}{' '}
+            Objetivos Estratégicos • {scopedSummary.totalIndicators} Indicadores
+            de Desempenho
+            {pilotOnly ? ' (Recorte Piloto PoC)' : ''}
+            {verifiedOnly ? ' • Somente Validados' : ''}
           </p>
         </div>
 
@@ -175,6 +227,38 @@ export function DashboardView() {
         </div>
       </header>
 
+      {/* PM-2 / DPE Verification Governance Strip */}
+      {verificationStats.totalCount > 0 ? (
+        <section className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white px-5 py-3.5 shadow-2xs sm:flex-row sm:items-center">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-bold text-[#0B1F3A]">
+              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+              Qualidade &amp; Verificação (PM-2 / DPE):
+            </span>
+            <span className="tabular-nums rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+              {verificationStats.verifiedCount} validado(s)
+            </span>
+            {verificationStats.pendingCount > 0 ? (
+              <span className="tabular-nums rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                {verificationStats.pendingCount} aguardando verificação
+              </span>
+            ) : null}
+            {verificationStats.returnedCount > 0 ? (
+              <span className="tabular-nums rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-800">
+                {verificationStats.returnedCount} devolvido(s)
+              </span>
+            ) : null}
+          </div>
+          <Link
+            href="/insercao?tab=verificacao"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-[#0B1F3A] transition hover:border-[#0B1F3A] hover:bg-[#0B1F3A] hover:text-white"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Abrir Fila de Verificação
+          </Link>
+        </section>
+      ) : null}
+
       {/* Top Executive KPI Cards */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
@@ -188,21 +272,22 @@ export function DashboardView() {
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="tabular-nums text-3xl font-extrabold text-slate-900">
-              {summary.overallProgress}%
+              {scopedSummary.overallProgress}%
             </span>
             <span className="text-xs font-medium text-slate-500">
-              ({summary.measuredIndicators}/{summary.totalIndicators} medidos)
+              ({scopedSummary.measuredIndicators}/{scopedSummary.totalIndicators}{' '}
+              medidos)
             </span>
           </div>
           <div className="mt-3">
             <ProgressBar
-              value={summary.overallProgress}
+              value={scopedSummary.overallProgress}
               status={
-                summary.overallProgress >= 85
+                scopedSummary.overallProgress >= 85
                   ? 'achieved'
-                  : summary.overallProgress >= 65
+                  : scopedSummary.overallProgress >= 65
                   ? 'on_track'
-                  : summary.overallProgress >= 40
+                  : scopedSummary.overallProgress >= 40
                   ? 'warning'
                   : 'critical'
               }
@@ -222,19 +307,20 @@ export function DashboardView() {
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="tabular-nums text-3xl font-extrabold text-emerald-700">
-              {summary.achievedCount}
+              {scopedSummary.achievedCount}
             </span>
             <span className="text-xs font-medium text-slate-500">
-              de {summary.totalIndicators} indicadores (
+              de {scopedSummary.totalIndicators} indicadores (
               {Math.round(
-                (summary.achievedCount / Math.max(1, summary.totalIndicators)) *
+                (scopedSummary.achievedCount /
+                  Math.max(1, scopedSummary.totalIndicators)) *
                   100
               )}
               %)
             </span>
           </div>
           <p className="mt-2.5 text-[11px] text-slate-500">
-            Cumprem integralmente o parâmetro da Portaria 002/2025.
+            Cumprem integralmente o parâmetro da meta do ciclo vigente.
           </p>
         </div>
 
@@ -250,7 +336,7 @@ export function DashboardView() {
           <div className="mt-3 flex items-baseline gap-3">
             <div>
               <span className="tabular-nums text-3xl font-extrabold text-blue-700">
-                {summary.onTrackCount}
+                {scopedSummary.onTrackCount}
               </span>
               <span className="ml-1 text-xs font-medium text-slate-500">
                 em evolução
@@ -259,7 +345,7 @@ export function DashboardView() {
             <span className="text-slate-300">|</span>
             <div>
               <span className="tabular-nums text-2xl font-extrabold text-amber-600">
-                {summary.warningCount}
+                {scopedSummary.warningCount}
               </span>
               <span className="ml-1 text-xs font-medium text-slate-500">
                 atenção
@@ -283,7 +369,7 @@ export function DashboardView() {
           <div className="mt-3 flex items-baseline gap-3">
             <div>
               <span className="tabular-nums text-3xl font-extrabold text-red-600">
-                {summary.criticalCount}
+                {scopedSummary.criticalCount}
               </span>
               <span className="ml-1 text-xs font-medium text-slate-500">
                 críticos
@@ -292,7 +378,7 @@ export function DashboardView() {
             <span className="text-slate-300">|</span>
             <div>
               <span className="tabular-nums text-2xl font-extrabold text-slate-600">
-                {summary.pendingCount}
+                {scopedSummary.pendingCount}
               </span>
               <span className="ml-1 text-xs font-medium text-slate-500">
                 pendentes
@@ -307,7 +393,7 @@ export function DashboardView() {
 
       {/* Visual Analytics Row */}
       <DashboardCharts
-        summary={summary}
+        summary={scopedSummary}
         selectedPerspective={selectedPerspective}
         onSelectPerspective={setSelectedPerspective}
         selectedStatus={selectedStatus}
@@ -315,7 +401,72 @@ export function DashboardView() {
       />
 
       {/* Filter & Search Bar */}
-      <section className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs">
+      <section className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs">
+        {/* PoC Scope & Verification Filter Toggles */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+              Escopo PoC:
+            </span>
+            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setPilotOnly(false)}
+                className={`rounded-lg px-2.5 py-1 font-semibold transition cursor-pointer ${
+                  !pilotOnly
+                    ? 'bg-white text-[#0B1F3A] shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Todos (35)
+              </button>
+              <button
+                type="button"
+                onClick={() => setPilotOnly(true)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold transition cursor-pointer ${
+                  pilotOnly
+                    ? 'bg-violet-700 text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <FlaskConical className="h-3.5 w-3.5" />
+                Recorte Piloto PoC ({pilotIndicatorCount})
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+              Verificação:
+            </span>
+            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setVerifiedOnly(false)}
+                className={`rounded-lg px-2.5 py-1 font-semibold transition cursor-pointer ${
+                  !verifiedOnly
+                    ? 'bg-white text-[#0B1F3A] shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Todos Lançamentos
+              </button>
+              <button
+                type="button"
+                onClick={() => setVerifiedOnly(true)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold transition cursor-pointer ${
+                  verifiedOnly
+                    ? 'bg-emerald-700 text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Apenas Validados
+              </button>
+            </div>
+          </div>
+        </div>
+
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           {/* Perspective Filter Pills */}
           <div className="flex flex-wrap items-center gap-1.5">
@@ -332,7 +483,7 @@ export function DashboardView() {
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
               }`}
             >
-              Todos (18 OEs)
+              Todos ({scopedSummary.totalObjectives} OEs)
             </button>
             {PERSPECTIVE_ORDER.map((persp) => {
               const meta = PERSPECTIVE_META[persp];
@@ -412,13 +563,16 @@ export function DashboardView() {
               Nenhum objetivo ou indicador encontrado com os filtros atuais
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              Ajuste o eixo estratégico, o status ou o termo de busca.
+              Ajuste o escopo piloto, verificação, eixo estratégico, status ou
+              termo de busca.
             </p>
             <button
               type="button"
               onClick={() => {
                 setSelectedPerspective('all');
                 setSelectedStatus('all');
+                setPilotOnly(false);
+                setVerifiedOnly(false);
                 setSearchQuery('');
               }}
               className="mt-4 rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#102A4C] cursor-pointer"
@@ -512,6 +666,13 @@ export function DashboardView() {
                                 <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-700">
                                   {ev.indicator.code}
                                 </span>
+                                {ev.config.inPilotScope ? <PilotBadge /> : null}
+                                {ev.latestMeasurement ? (
+                                  <VerificationBadge
+                                    status={ev.latestMeasurement.verificationStatus}
+                                    compact
+                                  />
+                                ) : null}
                                 <span className="text-[11px] font-medium text-slate-500">
                                   {ev.config.responsibleUnit}
                                 </span>
@@ -595,7 +756,7 @@ export function DashboardView() {
                                   </div>
                                   <div className="border-l border-slate-200 pl-4">
                                     <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                                      Alvo 2027
+                                      Alvo {activeCycle.endYear}
                                     </p>
                                     <p className="tabular-nums text-xs font-bold text-slate-700">
                                       {ev.computedTarget !== undefined
@@ -630,7 +791,9 @@ export function DashboardView() {
                               <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
-                                  onClick={() => setDetailEvaluation(ev)}
+                                  onClick={() =>
+                                    setDetailIndicatorId(ev.indicator.id)
+                                  }
                                   className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 cursor-pointer"
                                   title="Ver histórico e detalhes do indicador"
                                 >
@@ -679,7 +842,8 @@ export function DashboardView() {
       {/* Indicator Drill-down Drawer */}
       <IndicatorDetailModal
         evaluation={detailEvaluation}
-        onClose={() => setDetailEvaluation(null)}
+        cycleEndYear={activeCycle.endYear}
+        onClose={() => setDetailIndicatorId(null)}
       />
     </div>
   );

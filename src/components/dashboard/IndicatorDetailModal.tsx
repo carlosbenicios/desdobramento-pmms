@@ -27,15 +27,23 @@ import {
 } from '@/lib/domain/calculations';
 import { OBJECTIVE_MAP, PERSPECTIVE_META } from '@/lib/domain/portaria-002-2025';
 import type { IndicatorEvaluation } from '@/lib/domain/types';
-import { ProgressBar, StatusBadge, TrendPill } from '@/components/ui/StatusBadge';
+import {
+  PilotBadge,
+  ProgressBar,
+  StatusBadge,
+  TrendPill,
+  VerificationBadge,
+} from '@/components/ui/StatusBadge';
 
 interface IndicatorDetailModalProps {
   evaluation: IndicatorEvaluation | null;
+  cycleEndYear?: number;
   onClose: () => void;
 }
 
 export function IndicatorDetailModal({
   evaluation,
+  cycleEndYear = 2027,
   onClose,
 }: IndicatorDetailModalProps) {
   useEffect(() => {
@@ -92,6 +100,7 @@ export function IndicatorDetailModal({
                     {perspectiveMeta.shortLabel}
                   </span>
                 ) : null}
+                {config.inPilotScope ? <PilotBadge /> : null}
               </div>
               <h2 className="mt-2.5 text-base font-bold leading-snug text-white">
                 {indicator.name}
@@ -156,7 +165,7 @@ export function IndicatorDetailModal({
                 </div>
                 <div>
                   <p className="text-[11px] font-medium text-slate-500">
-                    Meta 2027
+                    Meta {cycleEndYear}
                   </p>
                   <p className="tabular-nums mt-0.5 text-sm font-bold text-emerald-700">
                     {evaluation.computedTarget !== undefined
@@ -183,7 +192,9 @@ export function IndicatorDetailModal({
                     </div>
                     <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
                       <div>
-                        <span className="text-[10px] text-slate-500">Base 2025</span>
+                        <span className="text-[10px] text-slate-500">
+                          Base {config.baselineYear}
+                        </span>
                         <p className="tabular-nums font-semibold text-slate-700">
                           {sm.baseline !== undefined ? formatNumber(sm.baseline, 0) : '—'}
                         </p>
@@ -351,16 +362,24 @@ export function IndicatorDetailModal({
                     <tr>
                       <th className="px-3 py-2">Período</th>
                       <th className="px-3 py-2">Valor Apurado</th>
-                      <th className="px-3 py-2">Observações</th>
+                      <th className="px-3 py-2">Verificação</th>
+                      <th className="px-3 py-2">Observações / Parecer</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {[...history].reverse().map((m) => (
                       <tr key={m.id} className="hover:bg-slate-50/60">
-                        <td className="px-3 py-2.5 font-semibold text-slate-800 whitespace-nowrap">
-                          {formatPeriodLabel(m.period)}
+                        <td className="px-3 py-2.5 align-top whitespace-nowrap">
+                          <div className="font-semibold text-slate-800">
+                            {formatPeriodLabel(m.period)}
+                          </div>
+                          {m.recordedBy ? (
+                            <div className="text-[10px] text-slate-400">
+                              {m.recordedBy}
+                            </div>
+                          ) : null}
                         </td>
-                        <td className="tabular-nums px-3 py-2.5 font-bold text-[#0B1F3A]">
+                        <td className="tabular-nums px-3 py-2.5 align-top font-bold text-[#0B1F3A]">
                           {isMultiMetric && m.subMetricValues
                             ? Object.entries(m.subMetricValues)
                                 .map(([k, v]) => {
@@ -372,8 +391,24 @@ export function IndicatorDetailModal({
                                 .join(' · ')
                             : formatIndicatorValue(indicator, m.value)}
                         </td>
-                        <td className="px-3 py-2.5 text-slate-600">
-                          {m.notes || '—'}
+                        <td className="px-3 py-2.5 align-top">
+                          <VerificationBadge
+                            status={m.verificationStatus}
+                            compact
+                          />
+                          {m.verifiedBy ? (
+                            <div className="mt-0.5 text-[10px] text-slate-500">
+                              por {m.verifiedBy}
+                            </div>
+                          ) : null}
+                        </td>
+                        <td className="px-3 py-2.5 align-top text-slate-600">
+                          <div>{m.notes || '—'}</div>
+                          {m.verificationNotes ? (
+                            <div className="mt-1 rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-medium text-rose-800">
+                              Parecer PM-2/DPE: {m.verificationNotes}
+                            </div>
+                          ) : null}
                         </td>
                       </tr>
                     ))}

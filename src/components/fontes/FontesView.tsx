@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from 'react';
 import {
+  CalendarRange,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -12,6 +13,9 @@ import {
   FileJson,
   FileSpreadsheet,
   FileText,
+  FlaskConical,
+  Loader2,
+  Plus,
   Search,
   Upload,
 } from 'lucide-react';
@@ -21,24 +25,152 @@ import {
   exportStateAsJson,
 } from '@/lib/data/repository';
 import {
+  DEFAULT_CYCLE_ID,
   PORTARIA_METADATA,
   STRATEGIC_OBJECTIVES,
   TOTAL_INITIATIVES_COUNT,
 } from '@/lib/domain/portaria-002-2025';
-import type { MeasurementFrequency } from '@/lib/domain/types';
+import type { CycleStatus, MeasurementFrequency } from '@/lib/domain/types';
 
 const PORTARIA_PDF_URL = '/docs/portaria-002-gabcmtg-2025.pdf';
 
+const CYCLE_STATUS_META: Record<
+  CycleStatus,
+  { label: string; className: string }
+> = {
+  vigente: {
+    label: 'Vigente',
+    className: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+  },
+  planejamento: {
+    label: 'Planejamento',
+    className: 'border-sky-200 bg-sky-50 text-sky-800',
+  },
+  encerrado: {
+    label: 'Encerrado',
+    className: 'border-slate-200 bg-slate-100 text-slate-600',
+  },
+};
+
 export function FontesView() {
-  const { state, updateIndicatorConfig, importJsonBackup, isHydrated } =
-    useStrategicData();
+  const {
+    state,
+    activeCycle,
+    activePeriods,
+    activeConfigs,
+    pilotIndicatorCount,
+    updateIndicatorConfig,
+    applyPilotPreset,
+    setActiveCycle,
+    createCycle,
+    importJsonBackup,
+    isHydrated,
+  } = useStrategicData();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [search, setSearch] = useState('');
   const [showPdfViewer, setShowPdfViewer] = useState(true);
+  const [downloadingXlsx, setDownloadingXlsx] = useState(false);
   const [importMessage, setImportMessage] = useState<{
     type: 'ok' | 'err';
     text: string;
   } | null>(null);
+
+  // Multi-cycle creation state
+  const [showNewCycleForm, setShowNewCycleForm] = useState(false);
+  const [newCycleName, setNewCycleName] = useState('PEI 2030–2031');
+  const [newStartYear, setNewStartYear] = useState('2030');
+  const [newEndYear, setNewEndYear] = useState('2031');
+  const [newBaselineYear, setNewBaselineYear] = useState('2029');
+  const [newNormativeRef, setNewNormativeRef] = useState(
+    'Portaria Normativa do Ciclo 2030–2031 (Planejamento)'
+  );
+  const [newStatus, setNewStatus] = useState<CycleStatus>('planejamento');
+  const [copyResponsible, setCopyResponsible] = useState(true);
+  const [cycleFeedback, setCycleFeedback] = useState<{
+    type: 'ok' | 'err';
+    text: string;
+  } | null>(null);
+
+  const handleDownloadCycleXlsx = async () => {
+    setDownloadingXlsx(true);
+    try {
+      const baselines: Record<string, number | undefined> = {};
+      const baselineSubMetrics: Record<
+        string,
+        Record<string, number> | undefined
+      > = {};
+      const responsibles: Record<string, string | undefined> = {};
+      for (const [id, cfg] of Object.entries(activeConfigs)) {
+        baselines[id] = cfg.baselineValue;
+        baselineSubMetrics[id] = cfg.baselineSubMetrics;
+        responsibles[id] = cfg.responsibleUnit;
+      }
+      const defaultPeriod = activePeriods[0]?.code ?? `${activeCycle.startYear}-Q1`;
+      const response = await fetch('/api/planilha/modelo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          defaultPeriod,
+          cycleName: activeCycle.name,
+          baselineYear: activeCycle.baselineYear,
+          endYear: activeCycle.endYear,
+          periodCodes: activePeriods.map((p) => p.code),
+          baselines,
+          baselineSubMetrics,
+          responsibles,
+        }),
+      });
+      if (!response.ok) throw new Error('Falha ao gerar planilha .xlsx');
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `PMMS_${activeCycle.id}_Insercao_Lote.xlsx`;
+      link.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      setDownloadingXlsx(false);
+    }
+  };
+
+  const handleCreateCycle = (e: React.FormEvent) => {
+    e.preventDefault();
+    const startYear = Number(newStartYear);
+    const endYear = Number(newEndYear);
+    const baselineYear = Number(newBaselineYear);
+    if (
+      !Number.isInteger(startYear) ||
+      !Number.isInteger(endYear) ||
+      !Number.isInteger(baselineYear)
+    ) {
+      setCycleFeedback({
+        type: 'err',
+        text: 'Informe anos válidos para início, fim e linha de base.',
+      });
+      return;
+    }
+    const res = createCycle({
+      name: newCycleName,
+      startYear,
+      endYear,
+      baselineYear,
+      normativeRef: newNormativeRef,
+      status: newStatus,
+      copyResponsibleFromActive: copyResponsible,
+    });
+    if (!res.ok) {
+      setCycleFeedback({
+        type: 'err',
+        text: res.error || 'Não foi possível criar o ciclo.',
+      });
+      return;
+    }
+    setCycleFeedback({
+      type: 'ok',
+      text: `Ciclo "${newCycleName}" criado e selecionado como ativo.`,
+    });
+    setShowNewCycleForm(false);
+  };
 
   const handleExportJson = () => {
     const json = exportStateAsJson(state);
@@ -46,7 +178,7 @@ export function FontesView() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `PMMS_DDE_2026_2027_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = `PMMS_${activeCycle.id}_Backup_${new Date().toISOString().slice(0, 10)}.json`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -57,7 +189,7 @@ export function FontesView() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `PMMS_DDE_2026_2027_Relatorio_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `PMMS_${activeCycle.id}_Relatorio_${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -86,7 +218,7 @@ export function FontesView() {
     oe.indicators.map((ind) => ({
       oe,
       ind,
-      cfg: state.configs[ind.id],
+      cfg: activeConfigs[ind.id],
     }))
   ).filter(({ oe, ind, cfg }) => {
     if (!q) return true;
@@ -288,6 +420,233 @@ export function FontesView() {
         ) : null}
       </section>
 
+      {/* Multi-Cycle Strategic Management (Art. 1º, Parágrafo Único) */}
+      <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs">
+        <div className="flex flex-col justify-between gap-3 border-b border-slate-200 p-5 sm:flex-row sm:items-center">
+          <div>
+            <div className="flex items-center gap-2">
+              <CalendarRange className="h-4 w-4 text-[#C89B3C]" />
+              <h2 className="text-base font-bold text-slate-900">
+                Ciclos Estratégicos (Suporte Multi-Ciclo — Art. 1º, Par. único)
+              </h2>
+            </div>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Alterne entre o ciclo vigente e ciclos subsequentes de
+              planejamento. Cada ciclo mantém períodos, linhas de base,
+              configurações e medições isolados.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setShowNewCycleForm((v) => !v);
+              setCycleFeedback(null);
+            }}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#0B1F3A] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#102A4C] cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5 text-[#D9B052]" />
+            {showNewCycleForm ? 'Cancelar' : 'Novo Ciclo Estratégico'}
+          </button>
+        </div>
+
+        <div className="space-y-4 p-5">
+          {cycleFeedback ? (
+            <div
+              className={`rounded-xl border px-3.5 py-2 text-xs font-semibold ${
+                cycleFeedback.type === 'ok'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : 'border-red-200 bg-red-50 text-red-700'
+              }`}
+            >
+              {cycleFeedback.text}
+            </div>
+          ) : null}
+
+          {showNewCycleForm ? (
+            <form
+              onSubmit={handleCreateCycle}
+              className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-3"
+            >
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-700">
+                Cadastrar Ciclo Subsequente
+              </p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                <div className="lg:col-span-2">
+                  <label className="block text-[11px] font-semibold text-slate-600">
+                    Nome do Ciclo
+                  </label>
+                  <input
+                    type="text"
+                    value={newCycleName}
+                    onChange={(e) => setNewCycleName(e.target.value)}
+                    placeholder="Ex: PEI 2030–2031"
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600">
+                    Ano Inicial
+                  </label>
+                  <input
+                    type="number"
+                    value={newStartYear}
+                    onChange={(e) => setNewStartYear(e.target.value)}
+                    className="tabular-nums mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600">
+                    Ano Final
+                  </label>
+                  <input
+                    type="number"
+                    value={newEndYear}
+                    onChange={(e) => setNewEndYear(e.target.value)}
+                    className="tabular-nums mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600">
+                    Ano Linha de Base
+                  </label>
+                  <input
+                    type="number"
+                    value={newBaselineYear}
+                    onChange={(e) => setNewBaselineYear(e.target.value)}
+                    className="tabular-nums mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-semibold text-slate-600">
+                    Referência Normativa
+                  </label>
+                  <input
+                    type="text"
+                    value={newNormativeRef}
+                    onChange={(e) => setNewNormativeRef(e.target.value)}
+                    placeholder="Ex: Portaria Normativa / PEI"
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600">
+                    Situação
+                  </label>
+                  <select
+                    value={newStatus}
+                    onChange={(e) => setNewStatus(e.target.value as CycleStatus)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
+                  >
+                    <option value="planejamento">Planejamento</option>
+                    <option value="vigente">Vigente</option>
+                    <option value="encerrado">Encerrado</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={copyResponsible}
+                    onChange={(e) => setCopyResponsible(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-[#0B1F3A]"
+                  />
+                  Copiar setores responsáveis, periodicidades, bases e recorte
+                  piloto do ciclo atual
+                </label>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800 cursor-pointer"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Criar e Ativar Ciclo
+                </button>
+              </div>
+            </form>
+          ) : null}
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {state.cycles.map((cycle) => {
+              const isSelected = cycle.id === activeCycle.id;
+              const statusMeta = CYCLE_STATUS_META[cycle.status];
+              const mCount = state.measurements.filter(
+                (m) => (m.cycleId || DEFAULT_CYCLE_ID) === cycle.id
+              ).length;
+
+              return (
+                <div
+                  key={cycle.id}
+                  className={`flex flex-col justify-between rounded-xl border p-4 transition ${
+                    isSelected
+                      ? 'border-[#0B1F3A] bg-[#0B1F3A]/[0.03] ring-1 ring-[#0B1F3A]/20'
+                      : 'border-slate-200 bg-white hover:border-slate-300'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-extrabold text-slate-900">
+                        {cycle.name}
+                      </span>
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusMeta.className}`}
+                      >
+                        {statusMeta.label}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-slate-600">
+                      {cycle.normativeRef}
+                    </p>
+                    <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500">
+                      <span>
+                        Vigência:{' '}
+                        <strong className="text-slate-800">
+                          {cycle.startYear}–{cycle.endYear}
+                        </strong>
+                      </span>
+                      <span>
+                        Base:{' '}
+                        <strong className="text-slate-800">
+                          {cycle.baselineYear}
+                        </strong>
+                      </span>
+                      <span className="tabular-nums">
+                        Medições:{' '}
+                        <strong className="text-slate-800">{mCount}</strong>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="mt-3 pt-2.5 border-t border-slate-100">
+                    {isSelected ? (
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0B1F3A]">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                        Ciclo Ativo no Painel
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setActiveCycle(cycle.id)}
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-700 transition hover:border-[#0B1F3A] hover:bg-[#0B1F3A] hover:text-white cursor-pointer"
+                      >
+                        Ativar Ciclo
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
       {/* Export & Backup Strip */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-5 shadow-2xs">
@@ -300,18 +659,23 @@ export function FontesView() {
                 Modelo em Lote (.xlsx)
               </h2>
               <p className="text-[11px] text-slate-600">
-                Planilha Excel com fórmulas e validação
+                Planilha Excel do ciclo {activeCycle.name}
               </p>
             </div>
           </div>
-          <a
-            href="/api/planilha/modelo"
-            download="PMMS_DDE_2026_2027_Insercao_Lote.xlsx"
-            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800"
+          <button
+            type="button"
+            disabled={downloadingXlsx}
+            onClick={handleDownloadCycleXlsx}
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-60 cursor-pointer"
           >
-            <Download className="h-3.5 w-3.5" />
+            {downloadingXlsx ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Download className="h-3.5 w-3.5" />
+            )}
             Baixar Planilha (.xlsx)
-          </a>
+          </button>
         </div>
 
         <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
@@ -407,47 +771,91 @@ export function FontesView() {
 
       {/* Governance & Future Data Sources Mapping Table */}
       <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs">
-        <div className="flex flex-col justify-between gap-3 border-b border-slate-200 p-5 sm:flex-row sm:items-center">
+        <div className="flex flex-col justify-between gap-3 border-b border-slate-200 p-5 lg:flex-row lg:items-center">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Database className="h-4 w-4 text-[#C89B3C]" />
               <h2 className="text-base font-bold text-slate-900">
-                Mapeamento de Responsáveis e Bases
+                Mapeamento de Responsáveis, Bases e Recorte Piloto PoC
               </h2>
+              <span className="inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 text-[11px] font-bold text-violet-800">
+                <FlaskConical className="h-3 w-3" />
+                {pilotIndicatorCount}/35 no Piloto
+              </span>
             </div>
             <p className="mt-0.5 text-xs text-slate-500">
-              Todos os 35 indicadores operam atualmente por{' '}
-              <strong>Inserção Manual</strong>. Os campos de setor responsável,
-              periodicidade e base são editáveis diretamente na tabela.
+              Ciclo ativo: <strong>{activeCycle.name}</strong>. Edite setor
+              responsável, periodicidade, base e marque quais indicadores
+              compõem o recorte piloto da PoC.
             </p>
           </div>
-          <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar OE, indicador ou base..."
-              className="w-full rounded-xl border border-slate-300 bg-slate-50 py-1.5 pr-3 pl-8 text-xs text-slate-900 focus:border-[#0B1F3A] focus:bg-white focus:outline-none"
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-1 rounded-xl border border-violet-200 bg-violet-50/60 p-1 text-[11px]">
+              <span className="px-1.5 font-bold text-violet-900">Presets:</span>
+              <button
+                type="button"
+                onClick={() => applyPilotPreset('enxuto')}
+                className="rounded-lg bg-white px-2 py-1 font-semibold text-violet-800 shadow-2xs transition hover:bg-violet-700 hover:text-white cursor-pointer"
+              >
+                Enxuto (4)
+              </button>
+              <button
+                type="button"
+                onClick={() => applyPilotPreset('estratificado')}
+                className="rounded-lg bg-white px-2 py-1 font-semibold text-violet-800 shadow-2xs transition hover:bg-violet-700 hover:text-white cursor-pointer"
+              >
+                Estratificado (11)
+              </button>
+              <button
+                type="button"
+                onClick={() => applyPilotPreset('todos')}
+                className="rounded-lg bg-white px-2 py-1 font-semibold text-violet-800 shadow-2xs transition hover:bg-violet-700 hover:text-white cursor-pointer"
+              >
+                Todos (35)
+              </button>
+            </div>
+            <div className="relative w-full sm:w-56">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar OE, indicador ou base..."
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 py-1.5 pr-3 pl-8 text-xs text-slate-900 focus:border-[#0B1F3A] focus:bg-white focus:outline-none"
+              />
+            </div>
           </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[960px] text-left text-xs">
+          <table className="w-full min-w-[1040px] text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-600">
               <tr>
+                <th className="w-24 px-3 py-3 text-center">Piloto PoC</th>
                 <th className="px-4 py-3">OE / Indicador</th>
                 <th className="px-3 py-3">Meta Oficial</th>
                 <th className="w-48 px-3 py-3">Setor Responsável</th>
                 <th className="w-32 px-3 py-3">Periodicidade</th>
-                <th className="w-32 px-3 py-3">Modo Atual</th>
+                <th className="w-28 px-3 py-3">Modo Atual</th>
                 <th className="w-60 px-3 py-3">Base</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {rows.map(({ oe, ind, cfg }) => (
                 <tr key={ind.id} className="hover:bg-slate-50/60">
+                  <td className="px-3 py-3 text-center align-top">
+                    <input
+                      type="checkbox"
+                      aria-label={`Incluir ${ind.code} no Recorte Piloto PoC`}
+                      checked={Boolean(cfg?.inPilotScope)}
+                      onChange={(e) =>
+                        updateIndicatorConfig(ind.id, {
+                          inPilotScope: e.target.checked,
+                        })
+                      }
+                      className="mt-1 h-4 w-4 cursor-pointer rounded border-slate-300 accent-violet-700"
+                    />
+                  </td>
                   <td className="px-4 py-3 align-top">
                     <div className="flex items-center gap-1.5">
                       <span className="rounded bg-[#0B1F3A] px-1.5 py-0.5 text-[10px] font-bold text-white">
@@ -502,9 +910,7 @@ export function FontesView() {
                     <input
                       type="text"
                       aria-label={`Base de dados para ${ind.code}`}
-                      value={
-                        cfg?.futureSourceNotes ?? ind.suggestedFutureSource
-                      }
+                      value={cfg?.futureSourceNotes ?? ''}
                       onChange={(e) =>
                         updateIndicatorConfig(ind.id, {
                           futureSourceNotes: e.target.value,

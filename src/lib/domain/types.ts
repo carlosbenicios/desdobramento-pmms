@@ -30,6 +30,21 @@ export type EvaluationStatus =
   | 'critical'
   | 'pending';
 
+export type VerificationStatus = 'pending_review' | 'verified' | 'returned';
+
+export type CycleStatus = 'vigente' | 'planejamento' | 'encerrado';
+
+export interface StrategicCycle {
+  id: string;
+  name: string;
+  shortName: string;
+  startYear: number;
+  endYear: number;
+  baselineYear: number;
+  normativeRef: string;
+  status: CycleStatus;
+}
+
 export interface SubMetricDefinition {
   id: string;
   label: string;
@@ -75,6 +90,8 @@ export interface StrategicObjective {
 
 export interface MeasurementRecord {
   id: string;
+  /** Strategic cycle identifier (default 'DDE-2026-2027') */
+  cycleId: string;
   indicatorId: string;
   /** Sortable reference period code, e.g. '2026-Q1', '2026-Q2', '2026-03' */
   period: string;
@@ -90,6 +107,11 @@ export interface MeasurementRecord {
   recordedBy?: string;
   recordedAt: string;
   sourceMode: DataSourceMode;
+  /** PM-2 / DPE verification workflow (Art. 3º, Inciso II) */
+  verificationStatus: VerificationStatus;
+  verifiedBy?: string;
+  verifiedAt?: string;
+  verificationNotes?: string;
 }
 
 export interface IndicatorConfig {
@@ -101,12 +123,19 @@ export interface IndicatorConfig {
   frequency: MeasurementFrequency;
   sourceMode: DataSourceMode;
   futureSourceNotes: string;
+  /** Whether indicator is part of the active PoC Pilot sample */
+  inPilotScope: boolean;
 }
 
 export interface StrategicStoreState {
   schemaVersion: number;
   isDemoData: boolean;
   updatedAt: string;
+  activeCycleId: string;
+  cycles: StrategicCycle[];
+  /** Cycle-scoped configs keyed by cycleId -> indicatorId */
+  cycleConfigs: Record<string, Record<string, IndicatorConfig>>;
+  /** Legacy alias kept synced with active cycle for backwards compatibility */
   configs: Record<string, IndicatorConfig>;
   measurements: MeasurementRecord[];
 }
@@ -130,7 +159,7 @@ export interface IndicatorEvaluation {
   previousMeasurement?: MeasurementRecord;
   history: MeasurementRecord[];
   status: EvaluationStatus;
-  /** 0 to 100 normalized progress toward the 2027 goal */
+  /** 0 to 100 normalized progress toward the cycle goal */
   progress: number;
   currentValue?: number;
   baselineValue?: number;

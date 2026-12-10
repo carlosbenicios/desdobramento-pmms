@@ -12,6 +12,16 @@ import type { IndicatorDefinition } from '@/lib/domain/types';
 export interface BuildTemplateOptions {
   /** Default period pre-filled in column H, e.g. '2026-Q4' */
   defaultPeriod?: string;
+  /** Optional strategic cycle display name, e.g. 'DDE 2026–2027' */
+  cycleName?: string;
+  /** Optional baseline reference year, e.g. 2025 */
+  baselineYear?: number;
+  /** Optional cycle end year, e.g. 2027 */
+  endYear?: number;
+  /** Optional list of period codes for Excel dropdown validation */
+  periodCodes?: string[];
+  /** Optional subset of indicator IDs (e.g. Pilot PoC scope) */
+  onlyIndicatorIds?: string[];
   /** Optional existing baselines keyed by indicatorId */
   baselines?: Record<string, number | undefined>;
   /** Optional existing sub-metric baselines keyed by indicatorId -> subMetricId */
@@ -110,9 +120,23 @@ function buildRowSpecs(): TemplateRowSpec[] {
 export async function buildBatchTemplateWorkbook(
   options: BuildTemplateOptions = {}
 ): Promise<Buffer> {
-  const defaultPeriod = options.defaultPeriod || '2026-Q4';
+  const cycleName = options.cycleName?.trim() || 'DDE 2026–2027';
+  const baselineYear = options.baselineYear ?? 2025;
+  const endYear = options.endYear ?? 2027;
+  const periodCodes =
+    options.periodCodes && options.periodCodes.length > 0
+      ? options.periodCodes
+      : REFERENCE_PERIODS.map((p) => p.code);
+  const defaultPeriod = options.defaultPeriod || periodCodes[0] || '2026-Q4';
+  const isPilotFiltered =
+    Array.isArray(options.onlyIndicatorIds) &&
+    options.onlyIndicatorIds.length > 0;
+  const allowedIndicatorIds = isPilotFiltered
+    ? new Set(options.onlyIndicatorIds)
+    : null;
+
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = 'PMMS — DDE 2026-2027';
+  workbook.creator = `PMMS — ${cycleName}`;
   workbook.created = new Date();
   workbook.modified = new Date();
 
@@ -155,8 +179,9 @@ export async function buildBatchTemplateWorkbook(
   // Row 1: Institutional Title
   ws.mergeCells('A1:O1');
   const titleCell = ws.getCell('A1');
-  titleCell.value =
-    'PMMS — PLANILHA DE INSERÇÃO EM LOTE • DESDOBRAMENTO ESTRATÉGICO (DDE 2026–2027)';
+  titleCell.value = `PMMS — PLANILHA DE INSERÇÃO EM LOTE • ${cycleName.toUpperCase()}${
+    isPilotFiltered ? ' (RECORTE PILOTO PoC)' : ''
+  }`;
   titleCell.font = { name: 'Calibri', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
   titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: navyDark } };
   titleCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
@@ -165,8 +190,7 @@ export async function buildBatchTemplateWorkbook(
   // Row 2: Guidance Strip
   ws.mergeCells('A2:O2');
   const subCell = ws.getCell('A2');
-  subCell.value =
-    'Preencha as colunas destacadas: Período (H), Linha de Base 2025 (I, células amarelas), Valor Apurado (K, células azuis) e colunas complementares (M–O). Não altere a coluna A (Código).';
+  subCell.value = `Preencha as colunas destacadas: Período (H), Linha de Base ${baselineYear} (I, células amarelas), Valor Apurado (K, células azuis) e colunas complementares (M–O). Não altere a coluna A (Código).`;
   subCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: 'FF78350F' } };
   subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: goldTint } };
   subCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
@@ -179,11 +203,11 @@ export async function buildBatchTemplateWorkbook(
     'Perspectiva',
     'Indicador / Métrica',
     'Unidade',
-    'Meta 2027 (Referência)',
+    `Meta ${endYear} (Referência)`,
     'Setor Responsável',
     'Período',
-    'Linha de Base (2025)',
-    'Meta 2027 Calculada',
+    `Linha de Base (${baselineYear})`,
+    `Meta ${endYear} Calculada`,
     'Valor Apurado',
     'Avaliação Prévia',
     'Abrangência / OPM',
@@ -205,8 +229,11 @@ export async function buildBatchTemplateWorkbook(
     };
   });
 
-  const rowSpecs = buildRowSpecs();
-  const periodListFormula = `"${REFERENCE_PERIODS.map((p) => p.code).join(',')}"`;
+  const allRowSpecs = buildRowSpecs();
+  const rowSpecs = allowedIndicatorIds
+    ? allRowSpecs.filter((s) => allowedIndicatorIds.has(s.indicator.id))
+    : allRowSpecs;
+  const periodListFormula = `"${periodCodes.join(',')}"`;
 
   rowSpecs.forEach((spec, index) => {
     const r = 4 + index;
@@ -282,9 +309,9 @@ export async function buildBatchTemplateWorkbook(
     ) {
       statusFormula = `IF(NOT(ISNUMBER(K${r})),"Pendente",IF(K${r}>=J${r},"Meta Atingida","Em Evolução"))`;
     } else if (indicator.ruleType === 'percent_increase') {
-      statusFormula = `IF(NOT(ISNUMBER(K${r})),"Pendente",IF(NOT(ISNUMBER(J${r})),"Definir Base 2025",IF(K${r}>=J${r},"Meta Atingida","Em Evolução")))`;
+      statusFormula = `IF(NOT(ISNUMBER(K${r})),"Pendente",IF(NOT(ISNUMBER(J${r})),"Definir Base ${baselineYear}",IF(K${r}>=J${r},"Meta Atingida","Em Evolução")))`;
     } else {
-      statusFormula = `IF(NOT(ISNUMBER(K${r})),"Pendente",IF(NOT(ISNUMBER(J${r})),"Definir Base 2025",IF(K${r}<=J${r},"Meta Atingida","Em Evolução")))`;
+      statusFormula = `IF(NOT(ISNUMBER(K${r})),"Pendente",IF(NOT(ISNUMBER(J${r})),"Definir Base ${baselineYear}",IF(K${r}<=J${r},"Meta Atingida","Em Evolução")))`;
     }
     row.getCell(12).value = { formula: statusFormula };
 
@@ -375,7 +402,7 @@ export async function buildBatchTemplateWorkbook(
 
   wsHelp.mergeCells('A1:B1');
   const helpTitle = wsHelp.getCell('A1');
-  helpTitle.value = 'INSTRUÇÕES DE PREENCHIMENTO — PLANILHA DE INSERÇÃO EM LOTE (PMMS • DDE 2026–2027)';
+  helpTitle.value = `INSTRUÇÕES DE PREENCHIMENTO — PLANILHA DE INSERÇÃO EM LOTE (PMMS • ${cycleName.toUpperCase()})`;
   helpTitle.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
   helpTitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: navyDark } };
   helpTitle.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };

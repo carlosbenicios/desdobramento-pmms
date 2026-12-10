@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Download,
   FileSpreadsheet,
+  FlaskConical,
   Loader2,
   Save,
   Search,
@@ -23,10 +24,13 @@ import {
 import {
   PERSPECTIVE_META,
   PERSPECTIVE_ORDER,
-  REFERENCE_PERIODS,
 } from '@/lib/domain/portaria-002-2025';
 import type { BscPerspective } from '@/lib/domain/types';
-import { StatusBadge } from '@/components/ui/StatusBadge';
+import {
+  PilotBadge,
+  StatusBadge,
+  VerificationBadge,
+} from '@/components/ui/StatusBadge';
 
 function parseNum(raw: string): number | undefined {
   const cleaned = raw.trim().replace(/\s+/g, '');
@@ -41,17 +45,25 @@ function parseNum(raw: string): number | undefined {
 
 export function BatchEntryTable() {
   const {
-    state,
+    activeCycle,
+    activePeriods,
+    activeConfigs,
+    cycleMeasurements,
+    pilotIndicatorCount,
     objectiveEvaluations,
     bulkUpsertMeasurements,
     updateIndicatorConfig,
   } = useStrategicData();
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [selectedPeriod, setSelectedPeriod] = useState('2026-Q4');
+  const [selectedPeriod, setSelectedPeriod] = useState(
+    activePeriods[Math.min(3, Math.max(0, activePeriods.length - 1))]?.code ??
+      '2026-Q4'
+  );
   const [perspectiveFilter, setPerspectiveFilter] = useState<
     BscPerspective | 'all'
   >('all');
+  const [pilotOnly, setPilotOnly] = useState(false);
   const [search, setSearch] = useState('');
   const [draftValues, setDraftValues] = useState<Record<string, string>>({});
   const [draftSubValues, setDraftSubValues] = useState<
@@ -70,6 +82,15 @@ export function BatchEntryTable() {
     warnings?: string[];
   } | null>(null);
 
+  useEffect(() => {
+    if (!activePeriods.some((p) => p.code === selectedPeriod)) {
+      setSelectedPeriod(
+        activePeriods[Math.min(3, Math.max(0, activePeriods.length - 1))]
+          ?.code ?? `${activeCycle.startYear}-Q1`
+      );
+    }
+  }, [activeCycle.id, activeCycle.startYear, activePeriods, selectedPeriod]);
+
   const flatRows = useMemo(() => {
     const q = search.trim().toLowerCase();
     return objectiveEvaluations
@@ -85,6 +106,7 @@ export function BatchEntryTable() {
         }))
       )
       .filter(({ objective, ev }) => {
+        if (pilotOnly && !ev.config.inPilotScope) return false;
         if (!q) return true;
         return (
           objective.code.toLowerCase().includes(q) ||
@@ -94,7 +116,7 @@ export function BatchEntryTable() {
           ev.config.responsibleUnit.toLowerCase().includes(q)
         );
       });
-  }, [objectiveEvaluations, perspectiveFilter, search]);
+  }, [objectiveEvaluations, perspectiveFilter, pilotOnly, search]);
 
   // Hydrate drafts whenever period changes
   useEffect(() => {
@@ -152,14 +174,14 @@ export function BatchEntryTable() {
       > = {};
       const prefillNotes: Record<string, string | undefined> = {};
 
-      for (const [id, cfg] of Object.entries(state.configs)) {
+      for (const [id, cfg] of Object.entries(activeConfigs)) {
         baselines[id] = cfg.baselineValue;
         baselineSubMetrics[id] = cfg.baselineSubMetrics;
         responsibles[id] = cfg.responsibleUnit;
       }
 
       if (includeCurrentPeriodValues) {
-        for (const m of state.measurements) {
+        for (const m of cycleMeasurements) {
           if (m.period !== selectedPeriod) continue;
           if (m.value !== null) prefillValues[m.indicatorId] = m.value;
           if (m.subMetricValues) {
@@ -174,6 +196,13 @@ export function BatchEntryTable() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           defaultPeriod: selectedPeriod,
+          cycleName: activeCycle.name,
+          baselineYear: activeCycle.baselineYear,
+          endYear: activeCycle.endYear,
+          periodCodes: activePeriods.map((p) => p.code),
+          onlyIndicatorIds: pilotOnly
+            ? flatRows.map((r) => r.ev.indicator.id)
+            : undefined,
           baselines,
           baselineSubMetrics,
           responsibles,
@@ -193,7 +222,7 @@ export function BatchEntryTable() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `PMMS_DDE_2026_2027_Insercao_Lote_${selectedPeriod}.xlsx`;
+      link.download = `PMMS_${activeCycle.id}_${pilotOnly ? 'PilotoPoC_' : ''}Insercao_Lote_${selectedPeriod}.xlsx`;
       link.click();
       URL.revokeObjectURL(url);
     } catch (err) {
@@ -259,7 +288,7 @@ export function BatchEntryTable() {
         bulkUpsertMeasurements(measurements);
         // Switch table view to the first imported period if different
         const firstPeriod = measurements[0].period;
-        if (REFERENCE_PERIODS.some((p) => p.code === firstPeriod)) {
+        if (activePeriods.some((p) => p.code === firstPeriod)) {
           setSelectedPeriod(firstPeriod);
         }
       }
@@ -369,12 +398,14 @@ export function BatchEntryTable() {
             </div>
             <div>
               <h2 className="text-sm font-bold text-slate-900">
-                Planilha Excel (.xlsx) para Inserção em Lote
+                Planilha Excel (.xlsx) para Inserção em Lote — {activeCycle.name}
               </h2>
               <p className="mt-0.5 text-xs text-slate-600">
-                Baixe o modelo oficial já formatado com fórmulas de Meta 2027,
-                validação de períodos e 3 linhas separadas para redes sociais
-                (IND 5.1). Depois de preencher no Excel, importe o arquivo aqui.
+                Baixe o modelo oficial já formatado com fórmulas de Meta{' '}
+                {activeCycle.endYear}, validação de períodos e 3 linhas separadas
+                para redes sociais (IND 5.1)
+                {pilotOnly ? ' — filtrado para o Recorte Piloto PoC.' : '.'}{' '}
+                Depois de preencher no Excel, importe o arquivo aqui.
               </p>
             </div>
           </div>
@@ -459,7 +490,7 @@ export function BatchEntryTable() {
               onChange={(e) => setSelectedPeriod(e.target.value)}
               className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
             >
-              {REFERENCE_PERIODS.map((p) => (
+              {activePeriods.map((p) => (
                 <option key={p.code} value={p.code}>
                   {p.label}
                 </option>
@@ -513,15 +544,29 @@ export function BatchEntryTable() {
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-          <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Filtrar indicador ou setor..."
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-8 text-xs text-slate-800 focus:border-[#0B1F3A] focus:bg-white focus:outline-none"
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Filtrar indicador ou setor..."
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-3 pl-8 text-xs text-slate-800 focus:border-[#0B1F3A] focus:bg-white focus:outline-none"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setPilotOnly((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                pilotOnly
+                  ? 'border-violet-300 bg-violet-50 text-violet-900'
+                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              <FlaskConical className="h-3.5 w-3.5" />
+              Apenas Piloto PoC ({pilotIndicatorCount})
+            </button>
           </div>
           {savedBanner ? (
             <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">
@@ -530,8 +575,8 @@ export function BatchEntryTable() {
             </span>
           ) : (
             <span className="text-[11px] text-slate-500">
-              Preencha os campos desejados e clique em Salvar Lote. Campos em
-              branco não sobrescrevem medições de outros períodos.
+              Preencha os campos desejados e clique em Salvar Lote. Novos
+              lançamentos entram na fila de verificação PM-2/DPE.
             </span>
           )}
         </div>
@@ -544,13 +589,15 @@ export function BatchEntryTable() {
             <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-600">
               <tr>
                 <th className="px-4 py-3">OE / Indicador</th>
-                <th className="px-3 py-3">Meta 2027</th>
-                <th className="w-36 px-3 py-3">Base 2025</th>
+                <th className="px-3 py-3">Meta {activeCycle.endYear}</th>
+                <th className="w-36 px-3 py-3">
+                  Base {activeCycle.baselineYear}
+                </th>
                 <th className="w-56 px-3 py-3">
                   Valor ({formatPeriodLabel(selectedPeriod, true)})
                 </th>
                 <th className="w-48 px-3 py-3">Observação</th>
-                <th className="w-28 px-3 py-3 text-right">Status Atual</th>
+                <th className="w-32 px-3 py-3 text-right">Status Atual</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -558,17 +605,21 @@ export function BatchEntryTable() {
                 const { indicator } = ev;
                 const isMulti = indicator.inputHelper === 'multi_metric';
                 const needsBase = requiresBaseline(indicator);
+                const recForPeriod = ev.history.find(
+                  (m) => m.period === selectedPeriod
+                );
 
                 return (
                   <tr key={indicator.id} className="hover:bg-slate-50/60">
                     <td className="px-4 py-3 align-top">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="rounded bg-[#0B1F3A] px-1.5 py-0.5 text-[10px] font-bold text-white">
                           {objective.code}
                         </span>
                         <span className="font-bold text-slate-700">
                           {indicator.code}
                         </span>
+                        {ev.config.inPilotScope ? <PilotBadge /> : null}
                       </div>
                       <p className="mt-1 font-medium text-slate-900">
                         {indicator.name}
@@ -594,7 +645,7 @@ export function BatchEntryTable() {
                               [indicator.id]: e.target.value,
                             }))
                           }
-                          placeholder="Base 2025"
+                          placeholder={`Base ${activeCycle.baselineYear}`}
                           className="tabular-nums w-full rounded-lg border border-amber-300 bg-amber-50/40 px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:border-[#0B1F3A] focus:bg-white focus:outline-none"
                         />
                       ) : isMulti ? (
@@ -670,7 +721,15 @@ export function BatchEntryTable() {
                       />
                     </td>
                     <td className="px-3 py-3 text-right align-top">
-                      <StatusBadge status={ev.status} compact />
+                      <div className="flex flex-col items-end gap-1">
+                        <StatusBadge status={ev.status} compact />
+                        {recForPeriod ? (
+                          <VerificationBadge
+                            status={recForPeriod.verificationStatus}
+                            compact
+                          />
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 );

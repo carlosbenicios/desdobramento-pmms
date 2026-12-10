@@ -2,11 +2,13 @@
 
 import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   Calculator,
   Check,
   Clock,
   Pencil,
   Save,
+  ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import { useStrategicData } from '@/components/providers/StrategicDataProvider';
@@ -19,9 +21,13 @@ import {
   formatPeriodLabel,
   requiresBaseline,
 } from '@/lib/domain/calculations';
-import { REFERENCE_PERIODS } from '@/lib/domain/portaria-002-2025';
 import type { IndicatorEvaluation } from '@/lib/domain/types';
-import { ProgressBar, StatusBadge } from '@/components/ui/StatusBadge';
+import {
+  PilotBadge,
+  ProgressBar,
+  StatusBadge,
+  VerificationBadge,
+} from '@/components/ui/StatusBadge';
 
 function parsePtNumber(raw: string): number | undefined {
   const cleaned = raw.trim().replace(/\s+/g, '');
@@ -44,12 +50,24 @@ export function IndicatorEntryCard({
   evaluation,
   isHighlighted = false,
 }: IndicatorEntryCardProps) {
-  const { upsertMeasurement, deleteMeasurement, updateIndicatorConfig } =
-    useStrategicData();
+  const {
+    activeCycle,
+    activePeriods,
+    upsertMeasurement,
+    deleteMeasurement,
+    updateIndicatorConfig,
+  } = useStrategicData();
   const { indicator, config, history } = evaluation;
 
   const isMulti = indicator.inputHelper === 'multi_metric';
   const needsBaseline = requiresBaseline(indicator);
+
+  const defaultPeriodCode =
+    evaluation.latestMeasurement?.period &&
+    activePeriods.some((p) => p.code === evaluation.latestMeasurement?.period)
+      ? evaluation.latestMeasurement.period
+      : activePeriods[Math.min(3, Math.max(0, activePeriods.length - 1))]
+          ?.code ?? `${activeCycle.startYear}-Q1`;
 
   // Baseline inputs state
   const [baselineInput, setBaselineInput] = useState(
@@ -71,13 +89,25 @@ export function IndicatorEntryCard({
   const [periodMode, setPeriodMode] = useState<'trimestral' | 'mensal'>(
     'trimestral'
   );
-  const [selectedPeriod, setSelectedPeriod] = useState<string>(
-    evaluation.latestMeasurement?.period &&
-      REFERENCE_PERIODS.some((p) => p.code === evaluation.latestMeasurement?.period)
-      ? evaluation.latestMeasurement.period
-      : '2026-Q4'
+  const [selectedPeriod, setSelectedPeriod] = useState<string>(defaultPeriodCode);
+  const [customMonth, setCustomMonth] = useState<string>(
+    `${activeCycle.startYear}-01`
   );
-  const [customMonth, setCustomMonth] = useState<string>('2026-10');
+
+  useEffect(() => {
+    if (!activePeriods.some((p) => p.code === selectedPeriod)) {
+      setSelectedPeriod(
+        activePeriods[Math.min(3, Math.max(0, activePeriods.length - 1))]
+          ?.code ?? `${activeCycle.startYear}-Q1`
+      );
+    }
+    if (
+      !customMonth.startsWith(String(activeCycle.startYear)) &&
+      !customMonth.startsWith(String(activeCycle.endYear))
+    ) {
+      setCustomMonth(`${activeCycle.startYear}-01`);
+    }
+  }, [activeCycle.id, activeCycle.startYear, activeCycle.endYear, activePeriods, selectedPeriod, customMonth]);
 
   const activePeriod =
     periodMode === 'trimestral' ? selectedPeriod : customMonth;
@@ -287,7 +317,7 @@ export function IndicatorEntryCard({
   };
 
   const handleLoadHistoryToEdit = (period: string) => {
-    if (REFERENCE_PERIODS.some((p) => p.code === period)) {
+    if (activePeriods.some((p) => p.code === period)) {
       setPeriodMode('trimestral');
       setSelectedPeriod(period);
     } else {
@@ -318,6 +348,7 @@ export function IndicatorEntryCard({
               {indicator.code}
             </span>
             <StatusBadge status={evaluation.status} compact />
+            {config.inPilotScope ? <PilotBadge /> : null}
             <span className="text-[11px] font-medium text-slate-500">
               Responsável: {config.responsibleUnit}
             </span>
@@ -366,7 +397,7 @@ export function IndicatorEntryCard({
               </p>
               <p className="text-[11px] text-amber-800/90">
                 Esta meta exige um valor de referência inicial para calcular
-                automaticamente o alvo 2027 ({indicator.metaLabel}).
+                automaticamente o alvo {activeCycle.endYear} ({indicator.metaLabel}).
               </p>
             </div>
             <button
@@ -399,7 +430,7 @@ export function IndicatorEntryCard({
                 return (
                   <div key={sm.id}>
                     <label className="block text-[11px] font-semibold text-slate-700">
-                      Base 2025 — {sm.label}
+                      Base {config.baselineYear} — {sm.label}
                     </label>
                     <input
                       type="text"
@@ -447,7 +478,7 @@ export function IndicatorEntryCard({
               </div>
               <div className="rounded-lg border border-amber-200 bg-white px-3 py-2">
                 <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                  Meta 2027 Calculada Automaticamente
+                  Meta {activeCycle.endYear} Calculada Automaticamente
                 </span>
                 <span className="tabular-nums text-sm font-extrabold text-emerald-700">
                   {liveBaselinePreviewTarget !== undefined
@@ -457,6 +488,33 @@ export function IndicatorEntryCard({
               </div>
             </div>
           )}
+        </div>
+      ) : null}
+
+      {/* Verification Status Callout for Existing Period */}
+      {existingForPeriod?.verificationStatus === 'returned' ? (
+        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+          <div>
+            <p className="font-bold">
+              Medição devolvida para correção por{' '}
+              {existingForPeriod.verifiedBy || 'PM-2 / DPE'}
+            </p>
+            <p className="mt-0.5 text-[11px] text-rose-800">
+              {existingForPeriod.verificationNotes ||
+                'Revise o valor apurado ou as evidências e salve novamente para reencaminhar à fila de verificação.'}
+            </p>
+          </div>
+        </div>
+      ) : existingForPeriod?.verificationStatus === 'verified' ? (
+        <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2 text-[11px] text-emerald-900">
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+          <span>
+            Período validado por{' '}
+            <strong>{existingForPeriod.verifiedBy || 'PM-2 / DPE'}</strong>. Ao
+            atualizar, o lançamento retornará ao status{' '}
+            <strong>Aguardando Verificação</strong>.
+          </span>
         </div>
       ) : null}
 
@@ -507,7 +565,7 @@ export function IndicatorEntryCard({
                 onChange={(e) => setSelectedPeriod(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
               >
-                {REFERENCE_PERIODS.map((p) => {
+                {activePeriods.map((p) => {
                   const hasEntry = history.some((m) => m.period === p.code);
                   return (
                     <option key={p.code} value={p.code}>
@@ -521,8 +579,8 @@ export function IndicatorEntryCard({
                 type="month"
                 value={customMonth}
                 onChange={(e) => setCustomMonth(e.target.value)}
-                min="2026-01"
-                max="2027-12"
+                min={`${activeCycle.startYear}-01`}
+                max={`${activeCycle.endYear}-12`}
                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
               />
             )}
@@ -762,6 +820,7 @@ export function IndicatorEntryCard({
                         .join(' / ')}`
                     : formatIndicatorValue(indicator, m.value)}
                 </span>
+                <VerificationBadge status={m.verificationStatus} compact />
                 <button
                   type="button"
                   onClick={() => handleLoadHistoryToEdit(m.period)}

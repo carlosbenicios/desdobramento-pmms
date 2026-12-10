@@ -4,10 +4,14 @@ import React from 'react';
 import {
   ArrowDownRight,
   ArrowUpRight,
+  CheckCircle2,
+  Clock,
+  FlaskConical,
   Minus,
+  RotateCcw,
 } from 'lucide-react';
-import { STATUS_META } from '@/lib/domain/calculations';
-import type { EvaluationStatus } from '@/lib/domain/types';
+import { STATUS_META, VERIFICATION_META } from '@/lib/domain/calculations';
+import type { EvaluationStatus, VerificationStatus } from '@/lib/domain/types';
 
 export function StatusBadge({
   status,
@@ -27,6 +31,44 @@ export function StatusBadge({
     >
       <span className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`} />
       {compact ? meta.shortLabel : meta.label}
+    </span>
+  );
+}
+
+export function VerificationBadge({
+  status,
+  compact = false,
+}: {
+  status: VerificationStatus;
+  compact?: boolean;
+}) {
+  const meta = VERIFICATION_META[status];
+  const Icon =
+    status === 'verified'
+      ? CheckCircle2
+      : status === 'returned'
+      ? RotateCcw
+      : Clock;
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full border font-semibold whitespace-nowrap ${
+        meta.bgClass
+      } ${meta.textClass} ${meta.borderClass} ${
+        compact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-0.5 text-[11px]'
+      }`}
+    >
+      <Icon className="h-3 w-3 shrink-0" />
+      {compact ? meta.shortLabel : meta.label}
+    </span>
+  );
+}
+
+export function PilotBadge() {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-md border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-bold text-violet-800 whitespace-nowrap">
+      <FlaskConical className="h-2.5 w-2.5 shrink-0" />
+      Piloto PoC
     </span>
   );
 }

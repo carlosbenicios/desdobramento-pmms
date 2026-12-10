@@ -1,33 +1,52 @@
-import { ALL_INDICATORS } from '@/lib/domain/portaria-002-2025';
+import {
+  ALL_INDICATORS,
+  DEFAULT_CYCLE_ID,
+  DEFAULT_CYCLES,
+  PILOT_PRESET_IDS,
+} from '@/lib/domain/portaria-002-2025';
 import type {
   IndicatorConfig,
   MeasurementRecord,
   StrategicStoreState,
+  VerificationStatus,
 } from '@/lib/domain/types';
 
-export const STORE_SCHEMA_VERSION = 2;
+export const STORE_SCHEMA_VERSION = 3;
 
-export function createDefaultConfigs(): Record<string, IndicatorConfig> {
+const DEFAULT_PILOT_SET = new Set(PILOT_PRESET_IDS.estratificado);
+
+export function createDefaultConfigs(
+  baselineYear = 2025
+): Record<string, IndicatorConfig> {
   const configs: Record<string, IndicatorConfig> = {};
   for (const ind of ALL_INDICATORS) {
     configs[ind.id] = {
       indicatorId: ind.id,
-      baselineYear: 2025,
+      baselineYear,
       responsibleUnit: ind.defaultResponsible,
       frequency: ind.defaultFrequency,
       sourceMode: 'manual',
       futureSourceNotes: ind.suggestedFutureSource,
+      inPilotScope: DEFAULT_PILOT_SET.has(ind.id),
     };
   }
   return configs;
 }
 
 export function createEmptyStoreState(): StrategicStoreState {
+  const configs2026 = createDefaultConfigs(2025);
+  const configs2028 = createDefaultConfigs(2027);
   return {
     schemaVersion: STORE_SCHEMA_VERSION,
     isDemoData: false,
     updatedAt: new Date().toISOString(),
-    configs: createDefaultConfigs(),
+    activeCycleId: DEFAULT_CYCLE_ID,
+    cycles: DEFAULT_CYCLES.map((c) => ({ ...c })),
+    cycleConfigs: {
+      'DDE-2026-2027': configs2026,
+      'DDE-2028-2029': configs2028,
+    },
+    configs: configs2026,
     measurements: [],
   };
 }
@@ -425,11 +444,37 @@ export function createDemoStoreState(): StrategicStoreState {
 
   const measurements: MeasurementRecord[] = [];
   const nowIso = new Date().toISOString();
+  const pendingDemoKeys = new Set([
+    'IND-01.1:2026-Q3',
+    'IND-02.1:2026-Q3',
+    'IND-05.1:2026-Q3',
+    'IND-18.1:2026-Q3',
+  ]);
+  const returnedDemoKeys = new Set(['IND-17.2:2026-Q3']);
 
   for (const item of series) {
     for (const v of item.values) {
+      const compositeKey = `${item.indicatorId}:${v.period}`;
+      let verificationStatus: VerificationStatus = 'verified';
+      let verifiedBy: string | undefined = 'PM-2 / DPE (Validação Simulada)';
+      let verifiedAt: string | undefined = nowIso;
+      let verificationNotes: string | undefined;
+
+      if (pendingDemoKeys.has(compositeKey)) {
+        verificationStatus = 'pending_review';
+        verifiedBy = undefined;
+        verifiedAt = undefined;
+      } else if (returnedDemoKeys.has(compositeKey)) {
+        verificationStatus = 'returned';
+        verifiedBy = 'PM-2 (Auditoria PoC)';
+        verifiedAt = nowIso;
+        verificationNotes =
+          'Confirmar efetivo de referência e anexar faturas consolidadas do trimestre.';
+      }
+
       measurements.push({
         id: `demo-${item.indicatorId}-${v.period}`,
+        cycleId: DEFAULT_CYCLE_ID,
         indicatorId: item.indicatorId,
         period: v.period,
         value: v.value,
@@ -441,6 +486,10 @@ export function createDemoStoreState(): StrategicStoreState {
         recordedBy: 'Simulação Inicial',
         recordedAt: nowIso,
         sourceMode: 'manual',
+        verificationStatus,
+        verifiedBy,
+        verifiedAt,
+        verificationNotes,
       });
     }
   }
@@ -449,6 +498,12 @@ export function createDemoStoreState(): StrategicStoreState {
     schemaVersion: STORE_SCHEMA_VERSION,
     isDemoData: true,
     updatedAt: nowIso,
+    activeCycleId: DEFAULT_CYCLE_ID,
+    cycles: DEFAULT_CYCLES.map((c) => ({ ...c })),
+    cycleConfigs: {
+      'DDE-2026-2027': configs,
+      'DDE-2028-2029': createDefaultConfigs(2027),
+    },
     configs,
     measurements,
   };
