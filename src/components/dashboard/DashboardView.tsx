@@ -31,6 +31,8 @@ import {
   PERSPECTIVE_META,
   PERSPECTIVE_ORDER,
   PORTARIA_METADATA,
+  TOTAL_DDE_2026_INITIATIVES_COUNT,
+  TOTAL_INITIATIVES_COUNT,
 } from '@/lib/domain/portaria-002-2025';
 import type {
   BscPerspective,
@@ -67,6 +69,7 @@ export function DashboardView() {
   >('all');
   const [pilotOnly, setPilotOnly] = useState(false);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [showAllPeiInitiatives, setShowAllPeiInitiatives] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [collapsedIds, setCollapsedIds] = useState<Set<string>>(() => new Set());
   const [detailIndicatorId, setDetailIndicatorId] = useState<string | null>(
@@ -450,6 +453,36 @@ export function DashboardView() {
               >
                 <FlaskConical className="h-3.5 w-3.5" />
                 Recorte Piloto PoC ({pilotIndicatorCount})
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+              Iniciativas (IEs):
+            </span>
+            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setShowAllPeiInitiatives(false)}
+                className={`rounded-lg px-2.5 py-1 font-semibold transition cursor-pointer ${
+                  !showAllPeiInitiatives
+                    ? 'bg-white text-[#0B1F3A] shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                DDE ({TOTAL_DDE_2026_INITIATIVES_COUNT})
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowAllPeiInitiatives(true)}
+                className={`rounded-lg px-2.5 py-1 font-semibold transition cursor-pointer ${
+                  showAllPeiInitiatives
+                    ? 'bg-[#0B1F3A] text-[#D9B052] shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                PEI Completo ({TOTAL_INITIATIVES_COUNT})
               </button>
             </div>
           </div>
@@ -847,21 +880,62 @@ export function DashboardView() {
                     </div>
 
                     {/* Linked Strategic Initiatives Footer */}
-                    <div className="border-t border-slate-100 bg-slate-50/50 px-5 py-3">
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-600">
-                        <span className="font-bold uppercase tracking-wide text-slate-500">
-                          Iniciativas Estratégicas:
-                        </span>
-                        {objective.initiatives.map((ie) => (
-                          <span key={ie.code} className="inline-flex items-center gap-1">
-                            <span className="rounded bg-white px-1.5 py-0.5 font-bold text-[#0B1F3A] ring-1 ring-slate-200">
-                              {ie.code}
+                    {(() => {
+                      const ddeIes = objective.initiatives.filter(
+                        (ie) => ie.inDde2026 !== false
+                      );
+                      const displayedIes = showAllPeiInitiatives
+                        ? objective.initiatives
+                        : ddeIes;
+                      const hiddenCount =
+                        objective.initiatives.length - ddeIes.length;
+                      return (
+                        <div className="border-t border-slate-100 bg-slate-50/50 px-5 py-3">
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-600">
+                            <span className="font-bold uppercase tracking-wide text-slate-500">
+                              Iniciativas Estratégicas ({displayedIes.length}/
+                              {objective.initiatives.length}):
                             </span>
-                            <span className="text-slate-600">{ie.description}</span>
-                          </span>
-                        ))}
-                      </div>
-                    </div>
+                            {displayedIes.map((ie) => {
+                              const isDde = ie.inDde2026 !== false;
+                              return (
+                                <span
+                                  key={ie.code}
+                                  className="inline-flex items-center gap-1"
+                                >
+                                  <span
+                                    className={`rounded px-1.5 py-0.5 font-bold ring-1 ${
+                                      isDde
+                                        ? 'bg-white text-[#0B1F3A] ring-slate-200'
+                                        : 'bg-sky-50 text-sky-800 ring-sky-200'
+                                    }`}
+                                    title={
+                                      isDde
+                                        ? 'Priorizada no DDE 2026–2027'
+                                        : 'Iniciativa complementar do PEI Completo'
+                                    }
+                                  >
+                                    {ie.code}
+                                  </span>
+                                  <span className="text-slate-600">
+                                    {ie.description}
+                                  </span>
+                                </span>
+                              );
+                            })}
+                            {!showAllPeiInitiatives && hiddenCount > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() => setShowAllPeiInitiatives(true)}
+                                className="rounded-md bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-800 ring-1 ring-sky-200 transition hover:bg-sky-100 cursor-pointer"
+                              >
+                                +{hiddenCount} do PEI Completo
+                              </button>
+                            ) : null}
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 ) : null}
               </article>

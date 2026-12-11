@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
+  ArrowDownUp,
   BarChart3,
   ClipboardList,
   FileBadge2,
@@ -15,8 +16,14 @@ import { TacticalPlansPanel } from './TacticalPlansPanel';
 import { ActionPlans5W2HPanel } from './ActionPlans5W2HPanel';
 import { EvidenceReportsPanel } from './EvidenceReportsPanel';
 import { DualValidationQueue } from './DualValidationQueue';
+import { VerticalAlignmentPanel } from './VerticalAlignmentPanel';
 
-type DesdobramentoTab = 'planos' | '5w2h' | 'evidencias' | 'validacao';
+type DesdobramentoTab =
+  | 'planos'
+  | '5w2h'
+  | 'evidencias'
+  | 'validacao'
+  | 'alinhamento';
 
 export function DesdobramentoView() {
   const {
@@ -37,6 +44,20 @@ export function DesdobramentoView() {
   const [preselectedActionId, setPreselectedActionId] = useState<
     string | undefined
   >(undefined);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get('tab');
+    if (
+      tabParam === 'planos' ||
+      tabParam === '5w2h' ||
+      tabParam === 'evidencias' ||
+      tabParam === 'validacao' ||
+      tabParam === 'alinhamento'
+    ) {
+      setActiveTab(tabParam);
+    }
+  }, []);
 
   if (!isHydrated) {
     return (
@@ -69,12 +90,12 @@ export function DesdobramentoView() {
               </span>
             </div>
             <h1 className="mt-2 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
-              Planos Setoriais/Operacionais, 5W2H e Dupla Validação
+              Planos Setoriais/Operacionais, 5W2H / OKR e Alinhamento Vertical
             </h1>
             <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-              Fluxo bidirecional completo: Rol Taxativo (Docs 4 e 5) → Plano de
-              Ação 5W2H Faseado (Doc 6) → Relatório de Evidências (Doc 7) →
-              Validação N1 (Gestor OE) → Homologação N2 (DPE).
+              Fluxo bidirecional completo: PEI (94 IEs) → Planos Setoriais e
+              Operacionais com indicadores próprios (Docs 4 e 5) → Execução 5W2H
+              ou OKR (Doc 6) → Evidências (Doc 7) → Validação N1/N2.
             </p>
           </div>
 
@@ -87,7 +108,7 @@ export function DesdobramentoView() {
           </Link>
         </div>
 
-        {/* 4 Tabs */}
+        {/* 5 Tabs */}
         <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
           <button
             type="button"
@@ -117,7 +138,7 @@ export function DesdobramentoView() {
             }`}
           >
             <ClipboardList className="h-3.5 w-3.5" />
-            Doc 6: Planos 5W2H ({cycleActionPlans.length})
+            Doc 6: Execução 5W2H / OKR ({cycleActionPlans.length})
             {workflowStats.actionPlansAwaitingGestor > 0 ? (
               <span className="tabular-nums rounded-full bg-amber-400 px-1.5 py-0.2 text-[10px] font-extrabold text-[#071426]">
                 {workflowStats.actionPlansAwaitingGestor}
@@ -158,6 +179,19 @@ export function DesdobramentoView() {
               </span>
             ) : null}
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('alinhamento')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+              activeTab === 'alinhamento'
+                ? 'bg-[#0B1F3A] text-[#D9B052] shadow-xs'
+                : 'bg-amber-50 text-[#0B1F3A] ring-1 ring-amber-200 hover:bg-amber-100'
+            }`}
+          >
+            <ArrowDownUp className="h-3.5 w-3.5" />
+            Alinhamento Vertical
+          </button>
         </div>
       </header>
 
@@ -178,8 +212,12 @@ export function DesdobramentoView() {
         />
       ) : activeTab === 'evidencias' ? (
         <EvidenceReportsPanel initialActionPlanId={preselectedActionId} />
-      ) : (
+      ) : activeTab === 'validacao' ? (
         <DualValidationQueue />
+      ) : (
+        <VerticalAlignmentPanel
+          onNavigateTab={(tab) => setActiveTab(tab)}
+        />
       )}
     </div>
   );

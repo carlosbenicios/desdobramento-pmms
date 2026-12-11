@@ -16,7 +16,11 @@ import {
   PDCL_META,
   PMMS_ORG_UNITS,
 } from '@/lib/domain/org-hierarchy';
-import { STRATEGIC_OBJECTIVES } from '@/lib/domain/portaria-002-2025';
+import {
+  STRATEGIC_OBJECTIVES,
+  TOTAL_DDE_2026_INITIATIVES_COUNT,
+  TOTAL_INITIATIVES_COUNT,
+} from '@/lib/domain/portaria-002-2025';
 import type {
   CalculationMode,
   MeasurementNature,
@@ -37,6 +41,7 @@ export function PeiCatalogGovernancePanel() {
   } = useStrategicData();
 
   const [selectedOeId, setSelectedOeId] = useState('OE-01');
+  const [ieScope, setIeScope] = useState<'dde' | 'all'>('dde');
   const [showOrgTree, setShowOrgTree] = useState(false);
   const [pdfBusyId, setPdfBusyId] = useState<string | null>(null);
 
@@ -292,79 +297,131 @@ export function PeiCatalogGovernancePanel() {
 
           {/* IEs with Weight % (must sum to 100%) */}
           <div>
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                Iniciativas Estratégicas (IEs) — Peso Relativo na Composição do {selectedOe.code}
-              </h3>
-              <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
-                  totalIeWeight === 100
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                    : 'border-amber-200 bg-amber-50 text-amber-800'
-                }`}
-              >
-                <CheckCircle2 className="h-3 w-3" />
-                Soma dos pesos: {totalIeWeight}% {totalIeWeight === 100 ? '(OK)' : '(ajustar para 100%)'}
-              </span>
-            </div>
-            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-              {selectedOe.initiatives.map((ie) => {
-                const ieCfg = state.initiativeConfigs?.[ie.code];
-                return (
-                  <div
-                    key={ie.code}
-                    className="flex flex-col justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <span className="rounded bg-[#0B1F3A]/10 px-1.5 py-0.5 text-[10px] font-extrabold text-[#0B1F3A]">
-                          {ie.code}
-                        </span>
-                        <p className="mt-1 text-xs font-medium text-slate-800">
-                          {ie.description}
-                        </p>
+            {(() => {
+              const ddeIes = selectedOe.initiatives.filter(
+                (ie) => ie.inDde2026 !== false
+              );
+              const visibleIes =
+                ieScope === 'all' ? selectedOe.initiatives : ddeIes;
+              return (
+                <>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                        Iniciativas Estratégicas (IEs) — Peso Relativo no {selectedOe.code}
+                      </h3>
+                      <div className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => setIeScope('dde')}
+                          className={`rounded-md px-2 py-0.5 font-semibold transition cursor-pointer ${
+                            ieScope === 'dde'
+                              ? 'bg-white text-[#0B1F3A] shadow-2xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          DDE 2026–2027 ({ddeIes.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIeScope('all')}
+                          className={`rounded-md px-2 py-0.5 font-semibold transition cursor-pointer ${
+                            ieScope === 'all'
+                              ? 'bg-[#0B1F3A] text-[#D9B052] shadow-2xs'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          PEI Completo ({selectedOe.initiatives.length})
+                        </button>
                       </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        <input
-                          type="number"
-                          min={0}
-                          max={100}
-                          disabled={!canEditStructure}
-                          aria-label={`Peso percentual de ${ie.code}`}
-                          value={ieCfg?.weightPercent ?? 0}
-                          onChange={(e) =>
-                            updateInitiativeConfig(ie.code, {
-                              weightPercent: Number(e.target.value) || 0,
-                            })
-                          }
-                          className="tabular-nums w-16 rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-right text-xs font-extrabold text-[#0B1F3A] disabled:opacity-70"
-                        />
-                        <span className="text-xs font-bold text-slate-500">%</span>
-                      </div>
+                      <span className="text-[10px] font-medium text-slate-400">
+                        Catálogo total: {TOTAL_INITIATIVES_COUNT} IEs ({TOTAL_DDE_2026_INITIATIVES_COUNT} DDE)
+                      </span>
                     </div>
-                    <div className="flex items-center gap-2 border-t border-slate-100 pt-2 text-[11px]">
-                      <span className="font-semibold text-slate-500">Indicador:</span>
-                      <select
-                        disabled={!canEditStructure}
-                        value={ieCfg?.linkedIndicatorId ?? ''}
-                        onChange={(e) =>
-                          updateInitiativeConfig(ie.code, {
-                            linkedIndicatorId: e.target.value,
-                          })
-                        }
-                        className="flex-1 truncate rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700"
-                      >
-                        {selectedOe.indicators.map((ind) => (
-                          <option key={ind.id} value={ind.id}>
-                            {ind.code} — {ind.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                        totalIeWeight === 100
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                          : 'border-amber-200 bg-amber-50 text-amber-800'
+                      }`}
+                    >
+                      <CheckCircle2 className="h-3 w-3" />
+                      Soma dos pesos: {totalIeWeight}% {totalIeWeight === 100 ? '(OK)' : '(ajustar para 100%)'}
+                    </span>
                   </div>
-                );
-              })}
-            </div>
+                  <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                    {visibleIes.map((ie) => {
+                      const ieCfg = state.initiativeConfigs?.[ie.code];
+                      const isDde = ie.inDde2026 !== false;
+                      return (
+                        <div
+                          key={ie.code}
+                          className="flex flex-col justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="rounded bg-[#0B1F3A]/10 px-1.5 py-0.5 text-[10px] font-extrabold text-[#0B1F3A]">
+                                  {ie.code}
+                                </span>
+                                <span
+                                  className={`rounded-full border px-1.5 py-0.2 text-[9px] font-bold ${
+                                    isDde
+                                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                                      : 'border-sky-200 bg-sky-50 text-sky-800'
+                                  }`}
+                                >
+                                  {isDde ? 'DDE 2026–2027' : 'PEI Completo'}
+                                </span>
+                              </div>
+                              <p className="mt-1 text-xs font-medium text-slate-800">
+                                {ie.description}
+                              </p>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1">
+                              <input
+                                type="number"
+                                min={0}
+                                max={100}
+                                disabled={!canEditStructure}
+                                aria-label={`Peso percentual de ${ie.code}`}
+                                value={ieCfg?.weightPercent ?? 0}
+                                onChange={(e) =>
+                                  updateInitiativeConfig(ie.code, {
+                                    weightPercent: Number(e.target.value) || 0,
+                                  })
+                                }
+                                className="tabular-nums w-16 rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-right text-xs font-extrabold text-[#0B1F3A] disabled:opacity-70"
+                              />
+                              <span className="text-xs font-bold text-slate-500">%</span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 border-t border-slate-100 pt-2 text-[11px]">
+                            <span className="font-semibold text-slate-500">Indicador:</span>
+                            <select
+                              disabled={!canEditStructure}
+                              value={ieCfg?.linkedIndicatorId ?? ''}
+                              onChange={(e) =>
+                                updateInitiativeConfig(ie.code, {
+                                  linkedIndicatorId: e.target.value,
+                                })
+                              }
+                              className="flex-1 truncate rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700"
+                            >
+                              {selectedOe.indicators.map((ind) => (
+                                <option key={ind.id} value={ind.id}>
+                                  {ind.code} — {ind.name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              );
+            })()}
           </div>
 
           {/* Doc 3 — Fichas Técnicas PDCL for this OE */}

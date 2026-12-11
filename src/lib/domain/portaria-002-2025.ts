@@ -1,3 +1,4 @@
+import { PEI_FULL_INITIATIVES_BY_OE, PEI_IDENTITY } from './pei-completo';
 import type {
   BscPerspective,
   IndicatorDefinition,
@@ -5,6 +6,8 @@ import type {
   StrategicCycle,
   StrategicObjective,
 } from './types';
+
+export { PEI_IDENTITY };
 
 export const PORTARIA_METADATA = {
   title: 'PORTARIA NORMATIVA Nº 002/GABCMTG/2025, DE 30 DE DEZEMBRO DE 2025',
@@ -91,7 +94,7 @@ export const REFERENCE_PERIODS: ReferencePeriodOption[] = [
   { code: '2027-Q4', label: '4º Trimestre / 2027', shortLabel: '4º Tri/27', year: 2027, kind: 'trimestral' },
 ];
 
-export const STRATEGIC_OBJECTIVES: StrategicObjective[] = [
+const RAW_STRATEGIC_OBJECTIVES: StrategicObjective[] = [
   {
     id: 'OE-01',
     number: 1,
@@ -1042,6 +1045,24 @@ export const STRATEGIC_OBJECTIVES: StrategicObjective[] = [
   },
 ];
 
+export const STRATEGIC_OBJECTIVES: StrategicObjective[] =
+  RAW_STRATEGIC_OBJECTIVES.map((oe) => {
+    const ddeCodes = new Set(oe.initiatives.map((i) => i.code));
+    const fullList = PEI_FULL_INITIATIVES_BY_OE[oe.id];
+    const mergedInitiatives = fullList
+      ? fullList.map((item) => ({
+          code: item.code,
+          description: item.description,
+          inDde2026: ddeCodes.has(item.code),
+        }))
+      : oe.initiatives.map((i) => ({ ...i, inDde2026: true }));
+
+    return {
+      ...oe,
+      initiatives: mergedInitiatives,
+    };
+  });
+
 export const ALL_INDICATORS: IndicatorDefinition[] = STRATEGIC_OBJECTIVES.flatMap(
   (oe) => oe.indicators
 );
@@ -1056,6 +1077,12 @@ export const OBJECTIVE_MAP: Map<string, StrategicObjective> = new Map(
 
 export const TOTAL_INITIATIVES_COUNT = STRATEGIC_OBJECTIVES.reduce(
   (acc, oe) => acc + oe.initiatives.length,
+  0
+);
+
+export const TOTAL_DDE_2026_INITIATIVES_COUNT = STRATEGIC_OBJECTIVES.reduce(
+  (acc, oe) =>
+    acc + oe.initiatives.filter((ie) => ie.inDde2026 !== false).length,
   0
 );
 

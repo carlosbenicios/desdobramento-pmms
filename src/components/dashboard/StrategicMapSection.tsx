@@ -3,7 +3,9 @@
 import React, { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  Award,
   Building2,
+  Compass,
   Download,
   FileCheck2,
   GitBranch,
@@ -12,6 +14,7 @@ import {
   Loader2,
   Map as MapIcon,
   ShieldCheck,
+  Sparkles,
   Upload,
 } from 'lucide-react';
 import { useStrategicData } from '@/components/providers/StrategicDataProvider';
@@ -23,6 +26,7 @@ import {
   ROLE_META,
 } from '@/lib/domain/org-hierarchy';
 import {
+  PEI_IDENTITY,
   PERSPECTIVE_META,
   PERSPECTIVE_ORDER,
 } from '@/lib/domain/portaria-002-2025';
@@ -159,28 +163,39 @@ export function StrategicMapSection({
           { label: 'Emitido por', value: activeUser.rankAndName },
           { label: 'Perfil / Unidade', value: `${roleMeta.label} (${activeUserUnit.code})` },
         ],
-        sections: PERSPECTIVE_ORDER.map((persp) => {
-          const objs = evaluations.filter(
-            (o) => o.objective.perspective === persp
-          );
-          return {
-            heading: `Perspectiva BSC: ${PERSPECTIVE_META[persp].label}`,
-            table: {
-              headers: ['OE', 'Objetivo Estratégico', 'Unidade Titular', 'Progresso', 'Situação'],
-              colWidths: [10, 48, 16, 12, 14],
-              rows: objs.map((o) => {
-                const ownerId = state.objectiveGovernance?.[o.objective.id]?.ownerUnitId;
-                return [
-                  o.objective.code,
-                  o.objective.title,
-                  getOrgUnit(ownerId)?.code || 'DPE',
-                  `${o.averageProgress}%`,
-                  STATUS_META[o.overallStatus].shortLabel,
-                ];
-              }),
-            },
-          };
-        }),
+        sections: [
+          {
+            heading: `Identidade Organizacional — ${PEI_IDENTITY.edition}`,
+            paragraphs: [
+              `Missão: ${PEI_IDENTITY.mission}`,
+              `Propósito: ${PEI_IDENTITY.purpose}`,
+              `Visão de Futuro: ${PEI_IDENTITY.vision}`,
+              `Valores (${PEI_IDENTITY.values.length}): ${PEI_IDENTITY.values.join(' • ')}`,
+            ],
+          },
+          ...PERSPECTIVE_ORDER.map((persp) => {
+            const objs = evaluations.filter(
+              (o) => o.objective.perspective === persp
+            );
+            return {
+              heading: `Perspectiva BSC: ${PERSPECTIVE_META[persp].label}`,
+              table: {
+                headers: ['OE', 'Objetivo Estratégico', 'Unidade Titular', 'Progresso', 'Situação'],
+                colWidths: [10, 48, 16, 12, 14],
+                rows: objs.map((o) => {
+                  const ownerId = state.objectiveGovernance?.[o.objective.id]?.ownerUnitId;
+                  return [
+                    o.objective.code,
+                    o.objective.title,
+                    getOrgUnit(ownerId)?.code || 'DPE',
+                    `${o.averageProgress}%`,
+                    STATUS_META[o.overallStatus].shortLabel,
+                  ];
+                }),
+              },
+            };
+          }),
+        ],
         filename: `PMMS_Doc1_Mapa_Estrategico_${activeCycle.id}.pdf`,
       });
     } finally {
@@ -304,6 +319,19 @@ export function StrategicMapSection({
           </div>
         ) : (
           <div className="space-y-3 p-4 sm:p-5">
+            {/* Visão de Futuro — Topo do Mapa Estratégico (PEI PMMS) */}
+            <div className="rounded-xl border border-[#C89B3C]/40 bg-gradient-to-r from-amber-50/90 via-white to-amber-50/60 px-4 py-3">
+              <div className="flex items-start gap-2.5">
+                <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-md bg-[#0B1F3A] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#D9B052]">
+                  <Sparkles className="h-3 w-3" />
+                  Visão de Futuro
+                </span>
+                <p className="text-xs font-medium leading-relaxed text-slate-800">
+                  {PEI_IDENTITY.vision}
+                </p>
+              </div>
+            </div>
+
             {PERSPECTIVE_ORDER.map((persp) => {
               const meta = PERSPECTIVE_META[persp];
               const objs = evaluations.filter(
@@ -378,6 +406,54 @@ export function StrategicMapSection({
                 </div>
               );
             })}
+
+            {/* Identidade Organizacional — Base do Mapa Estratégico (Missão, Propósito e 10 Valores) */}
+            <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200/90 bg-slate-50/70 p-3.5 lg:grid-cols-12">
+              <div className="space-y-2 lg:col-span-5">
+                <div className="rounded-lg border border-slate-200 bg-white p-2.5">
+                  <p className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0B1F3A]">
+                    <Compass className="h-3 w-3 text-[#C89B3C]" />
+                    Missão Institucional
+                  </p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-slate-700">
+                    {PEI_IDENTITY.mission}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-slate-200 bg-white p-2.5">
+                  <p className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0B1F3A]">
+                    <ShieldCheck className="h-3 w-3 text-[#C89B3C]" />
+                    Propósito
+                  </p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-slate-700">
+                    {PEI_IDENTITY.purpose}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-3 lg:col-span-7">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0B1F3A]">
+                      <Award className="h-3.5 w-3.5 text-[#C89B3C]" />
+                      Valores Institucionais ({PEI_IDENTITY.values.length})
+                    </p>
+                    <span className="text-[10px] font-medium text-slate-400">
+                      {PEI_IDENTITY.edition}
+                    </span>
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {PEI_IDENTITY.values.map((val) => (
+                      <span
+                        key={val}
+                        className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-[#0B1F3A]"
+                      >
+                        {val}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         )}
       </section>
@@ -420,7 +496,7 @@ export function StrategicMapSection({
                 {contextStats.myActionsCount}
               </p>
               <p className="text-[10px] font-semibold text-slate-500">
-                Planos 5W2H
+                5W2H / OKR
               </p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-center">

@@ -31,12 +31,15 @@ import type {
   CycleStatus,
   EvidenceMaterialType,
   EvidenceReport,
+  ExecutionMethod,
   IndicatorConfig,
   InitiativeConfig,
   MeasurementRecord,
   ObjectiveEvaluation,
   ObjectiveGovernanceConfig,
+  OkrKeyResult,
   OrgUnit,
+  PlanIndicator,
   PlanInitiativeAssignment,
   PlanKind,
   ReferencePeriodOption,
@@ -83,10 +86,17 @@ export interface CreateTacticalPlanInput {
   kind: PlanKind;
   unitId: string;
   title: string;
+  parentSectoralPlanId?: string;
+  planIndicators?: Array<Omit<PlanIndicator, 'id'>>;
   assignments: Array<{
+    actionCode?: string;
+    actionTitle: string;
     objectiveId: string;
     ieCode: string;
     indicatorId?: string;
+    parentPlanId?: string;
+    parentAssignmentId?: string;
+    executionMethod: ExecutionMethod;
     executorUnitId: string;
     executorName: string;
   }>;
@@ -95,11 +105,14 @@ export interface CreateTacticalPlanInput {
 
 export interface CreateActionPlanInput {
   planId: string;
+  planKind?: PlanKind;
+  assignmentId?: string;
   objectiveId: string;
   ieCode: string;
   indicatorId?: string;
   unitId: string;
   ownerUnitId: string;
+  executionMethod: ExecutionMethod;
   what: string;
   why: string;
   where: string;
@@ -114,6 +127,8 @@ export interface CreateActionPlanInput {
     weightPercent: number;
     expectedDeliverable: string;
   }>;
+  okrObjective?: string;
+  keyResults?: Array<Omit<OkrKeyResult, 'id'>>;
 }
 
 export interface SubmitEvidenceInput {
@@ -182,6 +197,15 @@ interface StrategicDataContextValue {
     patch: Partial<Omit<InitiativeConfig, 'ieCode'>>
   ) => void;
   createTacticalPlan: (input: CreateTacticalPlanInput) => TacticalPlan;
+  addPlanIndicator: (
+    planId: string,
+    indicator: Omit<PlanIndicator, 'id'>
+  ) => void;
+  updatePlanIndicatorValue: (
+    planId: string,
+    indicatorId: string,
+    currentValue: number | undefined
+  ) => void;
   submitTacticalPlanForHomologation: (planId: string) => void;
   homologateTacticalPlan: (
     planId: string,
@@ -189,6 +213,11 @@ interface StrategicDataContextValue {
     notes?: string
   ) => void;
   createActionPlan: (input: CreateActionPlanInput) => ActionPlan5W2H;
+  updateOkrKeyResultValue: (
+    actionPlanId: string,
+    krId: string,
+    currentValue: number
+  ) => void;
   reviewActionPlan: (
     actionPlanId: string,
     decision: 'em_execucao' | 'devolvido_gestor',
@@ -371,27 +400,45 @@ export function StrategicDataProvider({
   );
 
   // =========================================================================
-  // DOCS 4 & 5 — PLANOS SETORIAIS E OPERACIONAIS
+  // DOCS 4 & 5 — PLANOS SETORIAIS E OPERACIONAIS (COM INDICADORES PRÓPRIOS)
   // =========================================================================
   const createTacticalPlan = useCallback(
     (input: CreateTacticalPlanInput): TacticalPlan => {
       const now = new Date().toISOString();
       const unitCode = getOrgUnit(input.unitId)?.code.replace(/\s+/g, '') || input.unitId;
       const prefix = input.kind === 'setorial' ? 'PS' : 'PO';
+      const actionPrefix = input.kind === 'setorial' ? 'AS' : 'AO';
       const seq = String((state.tacticalPlans?.length ?? 0) + 1).padStart(3, '0');
       const year =
         state.cycles.find((c) => c.id === state.activeCycleId)?.startYear ??
         2026;
 
       const assignments: PlanInitiativeAssignment[] = input.assignments.map(
-        (a) => ({
+        (a, idx) => ({
           id: generateId('asg'),
+          actionCode:
+            a.actionCode?.trim() ||
+            `${actionPrefix}-${unitCode}-${String(idx + 1).padStart(2, '0')}`,
+          actionTitle: a.actionTitle.trim() || `Ação vinculada à ${a.ieCode}`,
           objectiveId: a.objectiveId,
           ieCode: a.ieCode,
           indicatorId: a.indicatorId,
+          parentPlanId: a.parentPlanId,
+          parentAssignmentId: a.parentAssignmentId,
+          executionMethod: a.executionMethod || '5w2h',
           executorUnitId: a.executorUnitId,
           executorName: a.executorName.trim() || 'Responsável Designado',
           assignedAt: now,
+        })
+      );
+
+      const planIndicators: PlanIndicator[] = (input.planIndicators ?? []).map(
+        (pi, idx) => ({
+          ...pi,
+          id: generateId('pind'),
+          code:
+            pi.code.trim() ||
+            `IND-${input.kind === 'setorial' ? 'SET' : 'OP'}-${unitCode}-${String(idx + 1).padStart(2, '0')}`,
         })
       );
 
@@ -401,8 +448,10 @@ export function StrategicDataProvider({
         cycleId: state.activeCycleId || DEFAULT_CYCLE_ID,
         kind: input.kind,
         unitId: input.unitId,
+        parentSectoralPlanId: input.parentSectoralPlanId,
         title: input.title.trim(),
         status: input.submitImmediately ? 'aguardando_homologacao' : 'rascunho',
+        planIndicators,
         assignments,
         createdBy: activeUser.rankAndName,
         createdAt: now,
@@ -419,6 +468,62 @@ export function StrategicDataProvider({
       return newPlan;
     },
     [state.tacticalPlans, state.cycles, state.activeCycleId, activeUser.rankAndName, persistUpdate]
+  );
+
+  const addPlanIndicator = useCallback(
+    (planId: string, indicator: Omit<PlanIndicator, 'id'>) => {
+      const now = new Date().toISOString();
+      persistUpdate((prev) => ({
+        ...prev,
+        updatedAt: now,
+        tacticalPlans: prev.tacticalPlans.map((p) => {
+          if (p.id !== planId) return p;
+          const unitCode =
+            getOrgUnit(p.unitId)?.code.replace(/\s+/g, '') || p.unitId;
+          const nextNum = String((p.planIndicators?.length ?? 0) + 1).padStart(
+            2,
+            '0'
+          );
+          const nextInd: PlanIndicator = {
+            ...indicator,
+            id: generateId('pind'),
+            code:
+              indicator.code.trim() ||
+              `IND-${p.kind === 'setorial' ? 'SET' : 'OP'}-${unitCode}-${nextNum}`,
+          };
+          return {
+            ...p,
+            planIndicators: [...(p.planIndicators ?? []), nextInd],
+          };
+        }),
+      }));
+    },
+    [persistUpdate]
+  );
+
+  const updatePlanIndicatorValue = useCallback(
+    (
+      planId: string,
+      indicatorId: string,
+      currentValue: number | undefined
+    ) => {
+      const now = new Date().toISOString();
+      persistUpdate((prev) => ({
+        ...prev,
+        updatedAt: now,
+        tacticalPlans: prev.tacticalPlans.map((p) =>
+          p.id === planId
+            ? {
+                ...p,
+                planIndicators: (p.planIndicators ?? []).map((pi) =>
+                  pi.id === indicatorId ? { ...pi, currentValue } : pi
+                ),
+              }
+            : p
+        ),
+      }));
+    },
+    [persistUpdate]
   );
 
   const submitTacticalPlanForHomologation = useCallback(
@@ -464,7 +569,7 @@ export function StrategicDataProvider({
   );
 
   // =========================================================================
-  // DOC 6 — PLANO DE AÇÃO 5W2H FASEADO ("IDA")
+  // DOC 6 — EXECUÇÃO (PLANO 5W2H FASEADO OU OKR — SETORIAL OU OPERACIONAL)
   // =========================================================================
   const createActionPlan = useCallback(
     (input: CreateActionPlanInput): ActionPlan5W2H => {
@@ -474,6 +579,7 @@ export function StrategicDataProvider({
       const year =
         state.cycles.find((c) => c.id === state.activeCycleId)?.startYear ??
         2026;
+      const methodPrefix = input.executionMethod === 'okr' ? 'OKR' : '5W2H';
 
       const phases: ActionPhase[] = input.phases.map((ph, idx) => ({
         id: generateId('ph'),
@@ -485,16 +591,27 @@ export function StrategicDataProvider({
         status: 'pendente',
       }));
 
+      const keyResults: OkrKeyResult[] | undefined =
+        input.executionMethod === 'okr' && input.keyResults
+          ? input.keyResults.map((kr) => ({
+              ...kr,
+              id: generateId('kr'),
+            }))
+          : undefined;
+
       const newAction: ActionPlan5W2H = {
         id: generateId('pa'),
-        docCode: `PMMS-5W2H-${year}-${unitCode}-${seq}`,
+        docCode: `PMMS-${methodPrefix}-${year}-${unitCode}-${seq}`,
         cycleId: state.activeCycleId || DEFAULT_CYCLE_ID,
         planId: input.planId,
+        planKind: input.planKind,
+        assignmentId: input.assignmentId,
         objectiveId: input.objectiveId,
         ieCode: input.ieCode,
         indicatorId: input.indicatorId,
         unitId: input.unitId,
         ownerUnitId: input.ownerUnitId,
+        executionMethod: input.executionMethod,
         what: input.what.trim(),
         why: input.why.trim(),
         where: input.where.trim(),
@@ -504,6 +621,8 @@ export function StrategicDataProvider({
         how: input.how.trim(),
         howMuch: input.howMuch.trim() || 'Recursos orgânicos da unidade',
         phases,
+        okrObjective: input.okrObjective?.trim() || undefined,
+        keyResults,
         status: 'aguardando_validacao_gestor',
         createdBy: activeUser.rankAndName,
         createdAt: now,
@@ -519,6 +638,27 @@ export function StrategicDataProvider({
       return newAction;
     },
     [state.actionPlans, state.cycles, state.activeCycleId, activeUser.rankAndName, persistUpdate]
+  );
+
+  const updateOkrKeyResultValue = useCallback(
+    (actionPlanId: string, krId: string, currentValue: number) => {
+      const now = new Date().toISOString();
+      persistUpdate((prev) => ({
+        ...prev,
+        updatedAt: now,
+        actionPlans: prev.actionPlans.map((ap) =>
+          ap.id === actionPlanId && ap.keyResults
+            ? {
+                ...ap,
+                keyResults: ap.keyResults.map((kr) =>
+                  kr.id === krId ? { ...kr, currentValue } : kr
+                ),
+              }
+            : ap
+        ),
+      }));
+    },
+    [persistUpdate]
   );
 
   const reviewActionPlan = useCallback(
@@ -1332,9 +1472,12 @@ export function StrategicDataProvider({
       updateObjectiveGovernance,
       updateInitiativeConfig,
       createTacticalPlan,
+      addPlanIndicator,
+      updatePlanIndicatorValue,
       submitTacticalPlanForHomologation,
       homologateTacticalPlan,
       createActionPlan,
+      updateOkrKeyResultValue,
       reviewActionPlan,
       submitEvidenceReport,
       validateEvidenceLevel1,
@@ -1375,9 +1518,12 @@ export function StrategicDataProvider({
       updateObjectiveGovernance,
       updateInitiativeConfig,
       createTacticalPlan,
+      addPlanIndicator,
+      updatePlanIndicatorValue,
       submitTacticalPlanForHomologation,
       homologateTacticalPlan,
       createActionPlan,
+      updateOkrKeyResultValue,
       reviewActionPlan,
       submitEvidenceReport,
       validateEvidenceLevel1,

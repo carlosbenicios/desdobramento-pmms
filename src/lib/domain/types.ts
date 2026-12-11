@@ -111,11 +111,43 @@ export type PlanStatus =
   | 'homologado'
   | 'devolvido';
 
+export type ExecutionMethod = '5w2h' | 'okr';
+
+export interface PlanIndicator {
+  id: string;
+  code: string;
+  name: string;
+  unit: string;
+  targetValue: number;
+  currentValue?: number;
+  baselineValue?: number;
+  polarity: 'maior_melhor' | 'menor_melhor';
+}
+
+export interface OkrKeyResult {
+  id: string;
+  title: string;
+  unit: string;
+  startValue: number;
+  targetValue: number;
+  currentValue: number;
+  weightPercent: number;
+}
+
 export interface PlanInitiativeAssignment {
   id: string;
+  /** Código da Ação Setorial (AS-...) ou Ação Operacional (AO-...) */
+  actionCode: string;
+  /** Descrição da Ação Setorial (ligada à IE do PEI) ou Ação Operacional (ligada à Ação Setorial) */
+  actionTitle: string;
   objectiveId: string;
   ieCode: string;
   indicatorId?: string;
+  /** Para Planos Operacionais: elo direto com o Plano Setorial e Ação Setorial de origem */
+  parentPlanId?: string;
+  parentAssignmentId?: string;
+  /** Execução pode ser feita pelo OKR ou 5W2H */
+  executionMethod: ExecutionMethod;
   executorUnitId: string;
   executorName: string;
   assignedAt: string;
@@ -130,6 +162,10 @@ export interface TacticalPlan {
   unitId: string;
   title: string;
   status: PlanStatus;
+  /** Para Planos Operacionais: Plano Setorial principal vinculado */
+  parentSectoralPlanId?: string;
+  /** Indicadores próprios do Plano Setorial ou do Plano Operacional */
+  planIndicators: PlanIndicator[];
   assignments: PlanInitiativeAssignment[];
   createdBy: string;
   createdAt: string;
@@ -163,17 +199,21 @@ export interface ActionPhase {
   status: ActionPhaseStatus;
 }
 
-/** Documento 6 — Plano de Ação 5W2H Faseado */
+/** Documento 6 — Plano de Execução (5W2H Faseado OU OKR — Setorial ou Operacional) */
 export interface ActionPlan5W2H {
   id: string;
   docCode: string;
   cycleId: string;
   planId: string;
+  planKind?: PlanKind;
+  assignmentId?: string;
   objectiveId: string;
   ieCode: string;
   indicatorId?: string;
   unitId: string;
   ownerUnitId: string;
+  executionMethod: ExecutionMethod;
+  /** Campos 5W2H */
   what: string;
   why: string;
   where: string;
@@ -183,6 +223,9 @@ export interface ActionPlan5W2H {
   how: string;
   howMuch: string;
   phases: ActionPhase[];
+  /** Campos OKR (quando executionMethod === 'okr') */
+  okrObjective?: string;
+  keyResults?: OkrKeyResult[];
   status: ActionPlanStatus;
   createdBy: string;
   createdAt: string;
@@ -279,6 +322,8 @@ export interface SubMetricDefinition {
 export interface StrategicInitiative {
   code: string;
   description: string;
+  /** True para as 41 IEs priorizadas na Portaria Normativa 002/2025 (DDE 2026–2027) */
+  inDde2026?: boolean;
 }
 
 export interface IndicatorDefinition {

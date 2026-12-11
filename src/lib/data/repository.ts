@@ -101,7 +101,6 @@ function mergeCycleConfigs(
 
 function hydrateWithDefaults(raw: Partial<StrategicStoreState>): StrategicStoreState {
   const isLegacyV1 = (raw.schemaVersion ?? 1) < 2;
-  const isLegacyPreV4 = (raw.schemaVersion ?? 1) < 4;
   const isDemo = Boolean(raw.isDemoData);
   const nowIso =
     typeof raw.updatedAt === 'string'
@@ -155,8 +154,31 @@ function hydrateWithDefaults(raw: Partial<StrategicStoreState>): StrategicStoreS
     ...(raw.initiativeConfigs ?? {}),
   };
 
+  const isLegacyPreV5 = (raw.schemaVersion ?? 1) < 5;
   const demoWorkflow =
-    isDemo && isLegacyPreV4 ? createDemoWorkflowSeed(nowIso) : null;
+    isDemo && isLegacyPreV5 ? createDemoWorkflowSeed(nowIso) : null;
+
+  const rawTacticalPlans = Array.isArray(raw.tacticalPlans)
+    ? raw.tacticalPlans.map((p) => ({
+        ...p,
+        planIndicators: Array.isArray(p.planIndicators) ? p.planIndicators : [],
+        assignments: (p.assignments ?? []).map((a, idx) => ({
+          ...a,
+          actionCode:
+            a.actionCode ||
+            `${p.kind === 'setorial' ? 'AS' : 'AO'}-${p.unitId}-${String(idx + 1).padStart(2, '0')}`,
+          actionTitle: a.actionTitle || `Ação vinculada à ${a.ieCode}`,
+          executionMethod: a.executionMethod || '5w2h',
+        })),
+      }))
+    : [];
+
+  const rawActionPlans = Array.isArray(raw.actionPlans)
+    ? raw.actionPlans.map((ap) => ({
+        ...ap,
+        executionMethod: ap.executionMethod || '5w2h',
+      }))
+    : [];
 
   return {
     schemaVersion: STORE_SCHEMA_VERSION,
@@ -173,15 +195,15 @@ function hydrateWithDefaults(raw: Partial<StrategicStoreState>): StrategicStoreS
     },
     objectiveGovernance,
     initiativeConfigs,
-    tacticalPlans: Array.isArray(raw.tacticalPlans)
-      ? raw.tacticalPlans
-      : (demoWorkflow?.tacticalPlans ?? []),
-    actionPlans: Array.isArray(raw.actionPlans)
-      ? raw.actionPlans
-      : (demoWorkflow?.actionPlans ?? []),
-    evidenceReports: Array.isArray(raw.evidenceReports)
+    tacticalPlans: demoWorkflow
+      ? demoWorkflow.tacticalPlans
+      : rawTacticalPlans,
+    actionPlans: demoWorkflow ? demoWorkflow.actionPlans : rawActionPlans,
+    evidenceReports: demoWorkflow
+      ? demoWorkflow.evidenceReports
+      : Array.isArray(raw.evidenceReports)
       ? raw.evidenceReports
-      : (demoWorkflow?.evidenceReports ?? []),
+      : [],
   };
 }
 

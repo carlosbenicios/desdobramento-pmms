@@ -22,7 +22,7 @@ import type {
   VerificationStatus,
 } from '@/lib/domain/types';
 
-export const STORE_SCHEMA_VERSION = 4;
+export const STORE_SCHEMA_VERSION = 5;
 
 const DEFAULT_PILOT_SET = new Set(PILOT_PRESET_IDS.estratificado);
 
@@ -52,16 +52,26 @@ export function createDefaultInitiativeConfigs(): Record<
 > {
   const map: Record<string, InitiativeConfig> = {};
   for (const oe of STRATEGIC_OBJECTIVES) {
-    const count = Math.max(1, oe.initiatives.length);
+    const ddeIes = oe.initiatives.filter((ie) => ie.inDde2026 !== false);
+    const activeSet = ddeIes.length > 0 ? ddeIes : oe.initiatives;
+    const count = Math.max(1, activeSet.length);
     const baseWeight = Math.floor(100 / count);
     const remainder = 100 - baseWeight * count;
-    oe.initiatives.forEach((ie, idx) => {
+
+    let ddeIdx = 0;
+    oe.initiatives.forEach((ie) => {
+      const isDde = activeSet.some((a) => a.code === ie.code);
+      const weight = isDde
+        ? baseWeight + (ddeIdx === 0 ? remainder : 0)
+        : 0;
+      const indIdx = isDde ? ddeIdx : 0;
+      if (isDde) ddeIdx++;
       map[ie.code] = {
         ieCode: ie.code,
         objectiveId: oe.id,
-        weightPercent: baseWeight + (idx === 0 ? remainder : 0),
+        weightPercent: weight,
         linkedIndicatorId:
-          oe.indicators[idx]?.id ?? oe.indicators[0]?.id,
+          oe.indicators[indIdx]?.id ?? oe.indicators[0]?.id,
       };
     });
   }
@@ -157,21 +167,51 @@ export function createDemoWorkflowSeed(nowIso: string): {
       unitId: 'CPM',
       title: 'Plano Setorial do CPM — Enfrentamento a Crimes Violentos (OE 1)',
       status: 'homologado',
+      planIndicators: [
+        {
+          id: 'pind-cpm-1',
+          code: 'IND-SET-CPM-01',
+          name: 'Taxa de CVLI na Região Metropolitana (por 100 mil hab.)',
+          unit: 'por 100 mil hab.',
+          baselineValue: 18.4,
+          targetValue: 15.5,
+          currentValue: 16.1,
+          polarity: 'menor_melhor',
+        },
+        {
+          id: 'pind-cpm-2',
+          code: 'IND-SET-CPM-02',
+          name: 'Índice de cumprimento de cartões-programa de radiopatrulha (CPM)',
+          unit: '%',
+          baselineValue: 68,
+          targetValue: 95,
+          currentValue: 88,
+          polarity: 'maior_melhor',
+        },
+      ],
       assignments: [
         {
           id: 'asg-cpm-1',
+          actionCode: 'AS-CPM-01',
+          actionTitle:
+            'Redesenhar malha metropolitana de radiopatrulha por manchas criminais e rondas comunitárias',
           objectiveId: 'OE-01',
           ieCode: 'OE1.IE1',
           indicatorId: 'IND-01.1',
+          executionMethod: '5w2h',
           executorUnitId: '1BPM-P3',
           executorName: 'Cap QOPM Chefe da P3 (1º BPM)',
           assignedAt: '2026-01-18T12:00:00.000Z',
         },
         {
           id: 'asg-cpm-2',
+          actionCode: 'AS-CPM-02',
+          actionTitle:
+            'Expandir visitas fiscalizatórias PROMUSE e resposta integrada a violência doméstica na Capital',
           objectiveId: 'OE-01',
           ieCode: 'OE1.IE12',
           indicatorId: 'IND-01.2',
+          executionMethod: 'okr',
           executorUnitId: '9BPM-P3',
           executorName: 'Cap QOPM Chefe da P3 (9º BPM)',
           assignedAt: '2026-01-18T12:00:00.000Z',
@@ -183,7 +223,7 @@ export function createDemoWorkflowSeed(nowIso: string): {
       homologatedBy: 'TC QOPM Kirly Douglas (DPE)',
       homologatedAt: '2026-01-22T16:10:00.000Z',
       homologationNotes:
-        'Rol taxativo aderente ao OE 1; baseline pactuada e congelada para o Ciclo 1.',
+        'Rol taxativo aderente ao OE 1; indicadores setoriais e baseline congelados para o Ciclo 1.',
     },
     {
       id: 'plan-po-1bpm-001',
@@ -191,14 +231,43 @@ export function createDemoWorkflowSeed(nowIso: string): {
       cycleId: DEFAULT_CYCLE_ID,
       kind: 'operacional',
       unitId: '1BPM',
+      parentSectoralPlanId: 'plan-ps-cpm-001',
       title: 'Plano Operacional do 1º BPM — Reestruturação de Radiopatrulha e Comunitário',
       status: 'homologado',
+      planIndicators: [
+        {
+          id: 'pind-1bpm-1',
+          code: 'IND-OP-1BPM-01',
+          name: 'Percentual de hotspots cobertos em turno crítico (1º BPM)',
+          unit: '%',
+          baselineValue: 55,
+          targetValue: 90,
+          currentValue: 82,
+          polarity: 'maior_melhor',
+        },
+        {
+          id: 'pind-1bpm-2',
+          code: 'IND-OP-1BPM-02',
+          name: 'Rodadas de Polícia Comunitária com CONSEGs no trimestre',
+          unit: 'rodadas',
+          baselineValue: 6,
+          targetValue: 16,
+          currentValue: 14,
+          polarity: 'maior_melhor',
+        },
+      ],
       assignments: [
         {
           id: 'asg-1bpm-1',
+          actionCode: 'AO-1BPM-01',
+          actionTitle:
+            'Executar cartões-programa georreferenciados nos 8 setores prioritários da Área Central',
           objectiveId: 'OE-01',
           ieCode: 'OE1.IE1',
           indicatorId: 'IND-01.1',
+          parentPlanId: 'plan-ps-cpm-001',
+          parentAssignmentId: 'asg-cpm-1',
+          executionMethod: '5w2h',
           executorUnitId: '1BPM-P3',
           executorName: 'Cap QOPM Chefe da P3 (1º BPM)',
           assignedAt: '2026-01-25T10:00:00.000Z',
@@ -209,7 +278,8 @@ export function createDemoWorkflowSeed(nowIso: string): {
       submittedAt: '2026-01-26T09:15:00.000Z',
       homologatedBy: 'Maj QOPM Wardivan Araújo (DPE)',
       homologatedAt: '2026-01-28T15:40:00.000Z',
-      homologationNotes: 'Homologado e ativo; autorizada elaboração do Plano 5W2H.',
+      homologationNotes:
+        'Alinhado à Ação Setorial AS-CPM-01; homologado e ativo para execução.',
     },
     {
       id: 'plan-ps-deip-002',
@@ -219,21 +289,51 @@ export function createDemoWorkflowSeed(nowIso: string): {
       unitId: 'DEIP',
       title: 'Plano Setorial da DEIP — Nivelamento e Treinamento Continuado (OE 14)',
       status: 'homologado',
+      planIndicators: [
+        {
+          id: 'pind-deip-1',
+          code: 'IND-SET-DEIP-01',
+          name: 'Percentual do efetivo operacional nivelado no ano',
+          unit: '%',
+          baselineValue: 18,
+          targetValue: 60,
+          currentValue: 41,
+          polarity: 'maior_melhor',
+        },
+        {
+          id: 'pind-deip-2',
+          code: 'IND-SET-DEIP-02',
+          name: 'Polos regionais de ensino ativados (CPAs 1 a 4)',
+          unit: 'polos',
+          baselineValue: 1,
+          targetValue: 4,
+          currentValue: 3,
+          polarity: 'maior_melhor',
+        },
+      ],
       assignments: [
         {
           id: 'asg-deip-1',
+          actionCode: 'AS-DEIP-01',
+          actionTitle:
+            'Implantar Programa Modular de Nivelamento e Multiplicadores nas OPMs',
           objectiveId: 'OE-14',
           ieCode: 'OE14.IE1',
           indicatorId: 'IND-14.1',
+          executionMethod: '5w2h',
           executorUnitId: 'APM-DE',
           executorName: 'Cap QOPM Chefe Div. Ensino (APM)',
           assignedAt: '2026-01-21T11:00:00.000Z',
         },
         {
           id: 'asg-deip-2',
+          actionCode: 'AS-DEIP-02',
+          actionTitle:
+            'Realizar circuito estadual de simpósios, workshops e encontros técnicos da PMMS',
           objectiveId: 'OE-14',
           ieCode: 'OE14.IE4',
           indicatorId: 'IND-14.2',
+          executionMethod: 'okr',
           executorUnitId: 'APM-DE',
           executorName: 'Cap QOPM Chefe Div. Ensino (APM)',
           assignedAt: '2026-01-21T11:00:00.000Z',
@@ -247,19 +347,83 @@ export function createDemoWorkflowSeed(nowIso: string): {
       homologationNotes: 'Plano setorial homologado com metas de capacitação do Ciclo 1.',
     },
     {
+      id: 'plan-po-apm-003',
+      docCode: 'PMMS-PO-2026-APM-003',
+      cycleId: DEFAULT_CYCLE_ID,
+      kind: 'operacional',
+      unitId: 'APM',
+      parentSectoralPlanId: 'plan-ps-deip-002',
+      title: 'Plano Operacional da APM/CEFAP — Execução de Turmas e Simpósios',
+      status: 'homologado',
+      planIndicators: [
+        {
+          id: 'pind-apm-1',
+          code: 'IND-OP-APM-01',
+          name: 'Instrutores multiplicadores certificados no biênio',
+          unit: 'instrutores',
+          baselineValue: 20,
+          targetValue: 160,
+          currentValue: 112,
+          polarity: 'maior_melhor',
+        },
+      ],
+      assignments: [
+        {
+          id: 'asg-apm-op-1',
+          actionCode: 'AO-APM-01',
+          actionTitle:
+            'Executar o calendário de simpósios e workshops técnicos com metas OKR trimestrais',
+          objectiveId: 'OE-14',
+          ieCode: 'OE14.IE4',
+          indicatorId: 'IND-14.2',
+          parentPlanId: 'plan-ps-deip-002',
+          parentAssignmentId: 'asg-deip-2',
+          executionMethod: 'okr',
+          executorUnitId: 'APM-DE',
+          executorName: 'Cap QOPM Chefe Div. Ensino (APM)',
+          assignedAt: '2026-01-29T09:00:00.000Z',
+        },
+      ],
+      createdBy: 'Ten-Cel QOPM Comandante da APM/CEFAP',
+      createdAt: '2026-01-29T09:00:00.000Z',
+      submittedAt: '2026-01-30T11:00:00.000Z',
+      homologatedBy: 'TC QOPM Kirly Douglas (DPE)',
+      homologatedAt: '2026-02-01T14:00:00.000Z',
+      homologationNotes: 'Alinhado à Ação Setorial AS-DEIP-02 (execução via OKR).',
+    },
+    {
       id: 'plan-po-3bpm-002',
       docCode: 'PMMS-PO-2026-3BPM-002',
       cycleId: DEFAULT_CYCLE_ID,
       kind: 'operacional',
       unitId: '3BPM',
+      parentSectoralPlanId: 'plan-ps-cpm-001',
       title: 'Plano Operacional do 3º BPM (Dourados) — Patrulhamento Focal OE 1',
       status: 'aguardando_homologacao',
+      planIndicators: [
+        {
+          id: 'pind-3bpm-1',
+          code: 'IND-OP-3BPM-01',
+          name: 'Operações integradas de saturação em Dourados',
+          unit: 'operações',
+          baselineValue: 12,
+          targetValue: 36,
+          currentValue: 18,
+          polarity: 'maior_melhor',
+        },
+      ],
       assignments: [
         {
           id: 'asg-3bpm-1',
+          actionCode: 'AO-3BPM-01',
+          actionTitle:
+            'Replicar cartões-programa orientados por manchas criminais no 3º BPM',
           objectiveId: 'OE-01',
           ieCode: 'OE1.IE1',
           indicatorId: 'IND-01.1',
+          parentPlanId: 'plan-ps-cpm-001',
+          parentAssignmentId: 'asg-cpm-1',
+          executionMethod: '5w2h',
           executorUnitId: '3BPM',
           executorName: 'Maj QOPM Subcomandante 3º BPM',
           assignedAt: '2026-02-04T13:00:00.000Z',
@@ -277,13 +441,16 @@ export function createDemoWorkflowSeed(nowIso: string): {
       docCode: 'PMMS-5W2H-2026-1BPM-001',
       cycleId: DEFAULT_CYCLE_ID,
       planId: 'plan-po-1bpm-001',
+      planKind: 'operacional',
+      assignmentId: 'asg-1bpm-1',
       objectiveId: 'OE-01',
       ieCode: 'OE1.IE1',
       indicatorId: 'IND-01.1',
       unitId: '1BPM-P3',
       ownerUnitId: 'CPM',
+      executionMethod: '5w2h',
       what: 'Reestruturar malha de setores de radiopatrulha com base em manchas criminais (hotspots) e ampliar rondas comunitárias na área central.',
-      why: 'OE1.IE1: Reestruturar o policiamento de radiopatrulha nas cidades e o policiamento comunitário (vinculado ao OE 1).',
+      why: 'OE1.IE1 → AS-CPM-01 → AO-1BPM-01: Reestruturar o policiamento de radiopatrulha nas cidades e o policiamento comunitário.',
       where: 'Área de atuação do 1º BPM — Região Central e bairros prioritários de Campo Grande/MS.',
       whenStart: '2026-02-01',
       whenEnd: '2026-12-15',
@@ -340,13 +507,16 @@ export function createDemoWorkflowSeed(nowIso: string): {
       docCode: 'PMMS-5W2H-2026-APM-002',
       cycleId: DEFAULT_CYCLE_ID,
       planId: 'plan-ps-deip-002',
+      planKind: 'setorial',
+      assignmentId: 'asg-deip-1',
       objectiveId: 'OE-14',
       ieCode: 'OE14.IE1',
       indicatorId: 'IND-14.1',
       unitId: 'APM-DE',
       ownerUnitId: 'DEIP',
+      executionMethod: '5w2h',
       what: 'Implantar o Programa Modular de Nivelamento e Desenvolvimento de Competências nas OPMs da Capital e Interior.',
-      why: 'OE14.IE1: Capacitar continuadamente policiais para os tipos de Policiamento Ostensivo (vinculado ao OE 14).',
+      why: 'OE14.IE1 → AS-DEIP-01: Capacitar continuadamente policiais para os tipos de Policiamento Ostensivo.',
       where: 'APM/CEFAP e polos regionais de ensino nos CPAs 1 a 4.',
       whenStart: '2026-02-10',
       whenEnd: '2026-11-30',
@@ -399,23 +569,108 @@ export function createDemoWorkflowSeed(nowIso: string): {
       ],
     },
     {
+      id: 'pa-apm-okr-004',
+      docCode: 'PMMS-OKR-2026-APM-004',
+      cycleId: DEFAULT_CYCLE_ID,
+      planId: 'plan-po-apm-003',
+      planKind: 'operacional',
+      assignmentId: 'asg-apm-op-1',
+      objectiveId: 'OE-14',
+      ieCode: 'OE14.IE4',
+      indicatorId: 'IND-14.2',
+      unitId: 'APM-DE',
+      ownerUnitId: 'DEIP',
+      executionMethod: 'okr',
+      what: 'Consolidar o circuito anual de simpósios, workshops e seminários técnicos de nivelamento da PMMS via OKR.',
+      why: 'OE14.IE4 → AS-DEIP-02 → AO-APM-01: Fomentar simpósios, seminários, workshops e encontros de interesse institucional.',
+      where: 'APM/CEFAP (Campo Grande) e transmissão simultânea para todos os CPAs.',
+      whenStart: '2026-02-15',
+      whenEnd: '2026-12-10',
+      who: 'Cap QOPM Chefe Div. Ensino (APM)',
+      how: 'Gestão trimestral por OKR com check-ins mensais de KRs mensuráveis.',
+      howMuch: 'Recursos orgânicos APM/DEIP.',
+      okrObjective:
+        'Transformar a APM/CEFAP em polo estadual de atualização técnico-doutrinária com participação efetiva de todas as regiões do MS.',
+      keyResults: [
+        {
+          id: 'kr-apm-1',
+          title: 'Realizar 4 eventos institucionais (simpósios/workshops) certificados no ciclo',
+          unit: 'eventos',
+          startValue: 0,
+          targetValue: 4,
+          currentValue: 3,
+          weightPercent: 40,
+        },
+        {
+          id: 'kr-apm-2',
+          title: 'Alcançar 800 policiais militares certificados com aproveitamento ≥ 80%',
+          unit: 'policiais',
+          startValue: 0,
+          targetValue: 800,
+          currentValue: 620,
+          weightPercent: 35,
+        },
+        {
+          id: 'kr-apm-3',
+          title: 'Obter avaliação média de satisfação ≥ 90% dos participantes',
+          unit: '%',
+          startValue: 70,
+          targetValue: 90,
+          currentValue: 88,
+          weightPercent: 25,
+        },
+      ],
+      phases: [],
+      status: 'em_execucao',
+      createdBy: 'Cap QOPM Chefe Div. Ensino (APM)',
+      createdAt: '2026-02-15T10:00:00.000Z',
+      approvedByGestor: 'Cel QOPM Diretor da DEIP',
+      approvedAtGestor: '2026-02-17T11:30:00.000Z',
+      gestorNotes: 'OKR operacional alinhado à Ação Setorial AS-DEIP-02.',
+    },
+    {
       id: 'pa-9bpm-003',
-      docCode: 'PMMS-5W2H-2026-9BPM-003',
+      docCode: 'PMMS-OKR-2026-9BPM-003',
       cycleId: DEFAULT_CYCLE_ID,
       planId: 'plan-ps-cpm-001',
+      planKind: 'setorial',
+      assignmentId: 'asg-cpm-2',
       objectiveId: 'OE-01',
       ieCode: 'OE1.IE12',
       indicatorId: 'IND-01.2',
       unitId: '9BPM-P3',
       ownerUnitId: 'CPM',
+      executionMethod: 'okr',
       what: 'Ampliar cobertura de visitas fiscalizatórias do PROMUSE e resposta integrada a ocorrências de violência doméstica.',
-      why: 'OE1.IE12: Aumentar a capacidade de enfrentamento à violência contra as mulheres e grupos vulneráveis.',
+      why: 'OE1.IE12 → AS-CPM-02: Aumentar a capacidade de enfrentamento à violência contra as mulheres e grupos vulneráveis.',
       where: 'Região Norte/Leste de Campo Grande (área do 9º BPM).',
       whenStart: '2026-03-01',
       whenEnd: '2026-12-10',
       who: 'Cap QOPM Chefe da P3 (9º BPM)',
       how: 'Protocolo conjunto com a Casa da Mulher Brasileira, guarnição dedicada PROMUSE e monitoramento semanal de medidas protetivas.',
       howMuch: 'Recursos orgânicos do 9º BPM.',
+      okrObjective:
+        'Ampliar a proteção preventiva a mulheres com medidas protetivas na região do 9º BPM reduzindo reincidência.',
+      keyResults: [
+        {
+          id: 'kr-9bpm-1',
+          title: 'Aumentar visitas preventivas do PROMUSE de 120 para 300/trimestre',
+          unit: 'visitas',
+          startValue: 120,
+          targetValue: 300,
+          currentValue: 180,
+          weightPercent: 50,
+        },
+        {
+          id: 'kr-9bpm-2',
+          title: 'Garantir 100% das medidas protetivas urgentes fiscalizadas em até 48h',
+          unit: '%',
+          startValue: 65,
+          targetValue: 100,
+          currentValue: 82,
+          weightPercent: 50,
+        },
+      ],
       status: 'aguardando_validacao_gestor',
       createdBy: 'Cap QOPM Chefe da P3 (9º BPM)',
       createdAt: '2026-03-01T08:45:00.000Z',

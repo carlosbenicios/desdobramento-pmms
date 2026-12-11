@@ -21,8 +21,11 @@ import { getOrgUnit, PDCL_META } from '@/lib/domain/org-hierarchy';
 import {
   INDICATOR_MAP,
   OBJECTIVE_MAP,
+  PEI_IDENTITY,
   PERSPECTIVE_META,
   STRATEGIC_OBJECTIVES,
+  TOTAL_DDE_2026_INITIATIVES_COUNT,
+  TOTAL_INITIATIVES_COUNT,
 } from '@/lib/domain/portaria-002-2025';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { downloadOfficialPdf } from '@/lib/pdf/download-pdf';
@@ -125,6 +128,14 @@ export function RelatoriosView() {
           ],
           sections: [
             {
+              heading: `Identidade Organizacional — ${PEI_IDENTITY.edition}`,
+              paragraphs: [
+                `Missão: ${PEI_IDENTITY.mission}`,
+                `Propósito: ${PEI_IDENTITY.purpose}`,
+                `Visão de Futuro: ${PEI_IDENTITY.vision}`,
+              ],
+            },
+            {
               heading: 'Objetivos Estratégicos por Perspectiva BSC',
               table: {
                 headers: ['OE', 'Perspectiva', 'Objetivo Estratégico', 'Titular', 'Progresso'],
@@ -146,19 +157,19 @@ export function RelatoriosView() {
           docKind: 'ficha_tecnica',
           docCode: `PMMS-DOC2-PEI-${activeCycle.id}`,
           docTypeLabel: 'DOCUMENTO 2 — CADASTRO ESTRUTURAL DO PEI (OEs, IEs E PESOS)',
-          title: `Carteira Oficial de 18 OEs e 41 IEs com Pesos Relativos — ${activeCycle.name}`,
+          title: `Carteira Oficial de 18 OEs e ${TOTAL_INITIATIVES_COUNT} IEs (${TOTAL_DDE_2026_INITIATIVES_COUNT} no DDE 2026–2027) — ${activeCycle.name}`,
           unitHeader: activeUserUnit.headerTitle,
           cycleName: activeCycle.name,
           metadata: [
-            { label: 'Total de OEs / IEs', value: '18 Objetivos Estratégicos / 41 Iniciativas Estratégicas' },
+            { label: 'Total de OEs / IEs', value: `18 Objetivos Estratégicos / ${TOTAL_INITIATIVES_COUNT} IEs no PEI (${TOTAL_DDE_2026_INITIATIVES_COUNT} priorizadas no DDE)` },
             { label: 'Ciclos de Gestão', value: '4 Ciclos Anuais (100% no quadriênio)' },
           ],
           sections: [
             {
               heading: 'Desdobramento de OEs em Iniciativas Estratégicas (Pesos %)',
               table: {
-                headers: ['OE / Titular', 'IE', 'Iniciativa Estratégica', 'Peso %', 'Indicador'],
-                colWidths: [14, 12, 48, 10, 16],
+                headers: ['OE / Titular', 'IE', 'Iniciativa Estratégica', 'Recorte', 'Peso %'],
+                colWidths: [14, 12, 48, 16, 10],
                 rows: STRATEGIC_OBJECTIVES.flatMap((oe) => {
                   const ownerCode =
                     getOrgUnit(state.objectiveGovernance?.[oe.id]?.ownerUnitId)
@@ -169,8 +180,8 @@ export function RelatoriosView() {
                       `${oe.code} (${ownerCode})`,
                       ie.code,
                       ie.description,
+                      ie.inDde2026 !== false ? 'DDE 2026-2027' : 'PEI Completo',
                       `${cfg?.weightPercent ?? 0}%`,
-                      cfg?.linkedIndicatorId || '-',
                     ];
                   });
                 }),
@@ -259,36 +270,41 @@ export function RelatoriosView() {
       } else if (docNum === 6) {
         await downloadOfficialPdf({
           docKind: 'plano_acao_5w2h',
-          docCode: `PMMS-DOC6-5W2H-${activeCycle.id}`,
-          docTypeLabel: 'DOCUMENTO 6 — CONSOLIDADO DE PLANOS DE AÇÃO 5W2H FASEADOS',
-          title: `Carteira de Planos de Ação 5W2H — ${activeCycle.name}`,
+          docCode: `PMMS-DOC6-EXEC-${activeCycle.id}`,
+          docTypeLabel: 'DOCUMENTO 6 — CONSOLIDADO DE EXECUÇÃO (5W2H FASEADO E OKR)',
+          title: `Carteira de Planos de Ação 5W2H e OKRs — ${activeCycle.name}`,
           unitHeader: activeUserUnit.headerTitle,
           cycleName: activeCycle.name,
           metadata: [
-            { label: 'Total de Planos 5W2H', value: String(cycleActionPlans.length) },
-            { label: 'Em Execução / Concluídos', value: String(cycleActionPlans.filter((a) => a.status === 'em_execucao' || a.status === 'concluido').length) },
+            { label: 'Total de Execuções', value: String(cycleActionPlans.length) },
+            {
+              label: 'Metodologias',
+              value: `${cycleActionPlans.filter((a) => (a.executionMethod || '5w2h') === '5w2h').length} em 5W2H • ${cycleActionPlans.filter((a) => a.executionMethod === 'okr').length} em OKR`,
+            },
           ],
           sections: [
             {
-              heading: 'Planos de Ação 5W2H e Execução Física (Regra A)',
+              heading: 'Planos de Execução (5W2H Faseado e OKR)',
               table: {
-                headers: ['Código', 'OE / IE', 'What (Ação)', 'Unidade', 'Avanço Fases', 'Situação'],
-                colWidths: [17, 13, 35, 11, 11, 13],
+                headers: ['Código', 'Método / IE', 'Ação / Objetivo (O)', 'Unidade', 'Avanço', 'Situação'],
+                colWidths: [17, 15, 34, 11, 10, 13],
                 rows:
                   cycleActionPlans.length > 0
                     ? cycleActionPlans.map((ap) => [
                         ap.docCode,
-                        `${OBJECTIVE_MAP.get(ap.objectiveId)?.code || ap.objectiveId}\n${ap.ieCode}`,
-                        ap.what,
+                        `${(ap.executionMethod || '5w2h').toUpperCase()}\n${ap.ieCode}`,
+                        ap.executionMethod === 'okr'
+                          ? ap.okrObjective || ap.what
+                          : ap.what,
                         getOrgUnit(ap.unitId)?.code || ap.unitId,
                         `${evaluateActionPlanProgress(ap)}%`,
                         ap.status.replaceAll('_', ' ').toUpperCase(),
                       ])
-                    : [['-', '-', 'Nenhum plano 5W2H cadastrado.', '-', '0%', '-']],
+                    : [['-', '-', 'Nenhum plano 5W2H ou OKR cadastrado.', '-', '0%', '-']],
               },
             },
           ],
-          filename: `PMMS_Doc6_Planos_5W2H_${activeCycle.id}.pdf`,
+          filename: `PMMS_Doc6_Planos_5W2H_OKR_${activeCycle.id}.pdf`,
         });
       } else {
         await downloadOfficialPdf({
@@ -348,8 +364,8 @@ export function RelatoriosView() {
     {
       num: 2 as const,
       title: 'Doc 2 — Cadastro PEI (OEs + IEs)',
-      desc: 'Carteira oficial com titularidade e pesos % das 41 IEs.',
-      count: '18 OEs / 41 IEs',
+      desc: `Carteira oficial com titularidade e pesos % das ${TOTAL_INITIATIVES_COUNT} IEs (${TOTAL_DDE_2026_INITIATIVES_COUNT} DDE).`,
+      count: `18 OEs / ${TOTAL_INITIATIVES_COUNT} IEs`,
     },
     {
       num: 3 as const,
@@ -371,9 +387,9 @@ export function RelatoriosView() {
     },
     {
       num: 6 as const,
-      title: 'Doc 6 — Planos de Ação 5W2H',
-      desc: 'Cronogramas faseados e avanço físico (Regra A).',
-      count: `${cycleActionPlans.length} 5W2Hs`,
+      title: 'Doc 6 — Execução 5W2H / OKR',
+      desc: 'Planos faseados 5W2H (Regra A) e OKRs com Key Results.',
+      count: `${cycleActionPlans.length} execuções`,
     },
     {
       num: 7 as const,
@@ -383,8 +399,9 @@ export function RelatoriosView() {
     },
   ];
 
-  // Keep INDICATOR_MAP used so tree-shaking stays happy if needed
+  // Keep map references used
   void INDICATOR_MAP;
+  void OBJECTIVE_MAP;
 
   return (
     <div className="space-y-6">

@@ -17,6 +17,8 @@ import type {
   IndicatorEvaluation,
   MeasurementRecord,
   ObjectiveEvaluation,
+  OkrKeyResult,
+  PlanIndicator,
   StrategicStoreState,
   SubMetricEvaluation,
   TacticalPlan,
@@ -951,10 +953,76 @@ export function buildDashboardSummary(
 }
 
 /**
- * Regra A — Apuração por Execução Faseada (Entregáveis):
- * Soma os pesos (%) das fases efetivamente homologadas (Nível 2 — DPE).
+ * Calcula o atingimento (0–100%) de um Indicador próprio de Plano Setorial ou Operacional.
+ */
+export function evaluatePlanIndicatorProgress(ind: PlanIndicator): number {
+  if (ind.currentValue === undefined || !Number.isFinite(ind.currentValue)) {
+    return 0;
+  }
+  if (ind.polarity === 'menor_melhor') {
+    if (ind.currentValue <= ind.targetValue) return 100;
+    const base = ind.baselineValue ?? ind.targetValue * 1.4;
+    if (base <= ind.targetValue) {
+      return clamp(Math.round((ind.targetValue / Math.max(0.0001, ind.currentValue)) * 90), 5, 95);
+    }
+    const ratio = (base - ind.currentValue) / (base - ind.targetValue);
+    return clamp(Math.round(ratio * 100), 0, 99);
+  }
+  if (ind.targetValue <= 0) return 0;
+  const start = ind.baselineValue ?? 0;
+  if (start > 0 && ind.targetValue > start) {
+    const ratio = (ind.currentValue - start) / (ind.targetValue - start);
+    return clamp(Math.round(ratio * 100), 0, 100);
+  }
+  return clamp(Math.round((ind.currentValue / ind.targetValue) * 100), 0, 100);
+}
+
+/**
+ * Calcula o atingimento (0–100%) de um Resultado-Chave (KR) individual.
+ */
+export function evaluateSingleKeyResultProgress(kr: OkrKeyResult): number {
+  const deltaTarget = kr.targetValue - kr.startValue;
+  if (Math.abs(deltaTarget) < 1e-6) {
+    return kr.currentValue >= kr.targetValue ? 100 : 0;
+  }
+  const ratio = (kr.currentValue - kr.startValue) / deltaTarget;
+  return clamp(Math.round(ratio * 100), 0, 100);
+}
+
+/**
+ * Calcula o atingimento ponderado (0–100%) de um OKR a partir de seus Key Results.
+ */
+export function evaluateOkrProgress(keyResults: OkrKeyResult[]): number {
+  if (!keyResults || keyResults.length === 0) return 0;
+  const totalWeight = keyResults.reduce(
+    (sum, kr) => sum + Math.max(0, kr.weightPercent),
+    0
+  );
+  if (totalWeight <= 0) {
+    const avg =
+      keyResults.reduce((sum, kr) => sum + evaluateSingleKeyResultProgress(kr), 0) /
+      keyResults.length;
+    return clamp(Math.round(avg), 0, 100);
+  }
+  const weighted = keyResults.reduce(
+    (sum, kr) =>
+      sum +
+      (evaluateSingleKeyResultProgress(kr) * Math.max(0, kr.weightPercent)) /
+        totalWeight,
+    0
+  );
+  return clamp(Math.round(weighted), 0, 100);
+}
+
+/**
+ * Execução (Doc 6):
+ * - Modo 5W2H (Regra A): soma dos pesos (%) das fases homologadas (Nível 2 — DPE).
+ * - Modo OKR: média ponderada do atingimento dos Resultados-Chave (Key Results).
  */
 export function evaluateActionPlanProgress(plan: ActionPlan5W2H): number {
+  if (plan.executionMethod === 'okr' && plan.keyResults && plan.keyResults.length > 0) {
+    return evaluateOkrProgress(plan.keyResults);
+  }
   if (!plan.phases || plan.phases.length === 0) return 0;
   const sum = plan.phases
     .filter((ph) => ph.status === 'homologada')

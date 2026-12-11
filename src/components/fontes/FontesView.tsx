@@ -28,6 +28,7 @@ import {
   DEFAULT_CYCLE_ID,
   PORTARIA_METADATA,
   STRATEGIC_OBJECTIVES,
+  TOTAL_DDE_2026_INITIATIVES_COUNT,
   TOTAL_INITIATIVES_COUNT,
 } from '@/lib/domain/portaria-002-2025';
 import type { CycleStatus, MeasurementFrequency } from '@/lib/domain/types';
@@ -317,7 +318,9 @@ export function FontesView() {
               <p className="tabular-nums text-2xl font-extrabold text-white">
                 {TOTAL_INITIATIVES_COUNT}
               </p>
-              <p className="text-[11px] text-slate-200">Iniciativas</p>
+              <p className="text-[11px] text-slate-200">
+                Iniciativas ({TOTAL_DDE_2026_INITIATIVES_COUNT} DDE)
+              </p>
             </div>
             <div className="rounded-xl bg-white/10 px-4 py-3 ring-1 ring-white/15">
               <p className="tabular-nums text-2xl font-extrabold text-emerald-300">
