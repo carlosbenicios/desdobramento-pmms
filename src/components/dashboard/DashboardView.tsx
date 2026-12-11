@@ -47,6 +47,8 @@ import {
 } from '@/components/ui/StatusBadge';
 import { DashboardCharts } from './DashboardCharts';
 import { IndicatorDetailModal } from './IndicatorDetailModal';
+import { StrategicMapSection } from './StrategicMapSection';
+import { ObjectiveDrillDownModal } from './ObjectiveDrillDownModal';
 
 export function DashboardView() {
   const {
@@ -70,6 +72,9 @@ export function DashboardView() {
   const [detailIndicatorId, setDetailIndicatorId] = useState<string | null>(
     null
   );
+  const [drillDownObjectiveId, setDrillDownObjectiveId] = useState<
+    string | null
+  >(null);
 
   const scopedEvaluations = useMemo(
     () =>
@@ -101,6 +106,14 @@ export function DashboardView() {
     }
     return null;
   }, [scopedEvaluations, detailIndicatorId]);
+
+  const drillDownObjectiveEval = useMemo(() => {
+    if (!drillDownObjectiveId) return null;
+    return (
+      scopedEvaluations.find((o) => o.objective.id === drillDownObjectiveId) ??
+      null
+    );
+  }, [scopedEvaluations, drillDownObjectiveId]);
 
   const filteredObjectives = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -226,6 +239,12 @@ export function DashboardView() {
           </Link>
         </div>
       </header>
+
+      {/* Doc 1: Mapa Estratégico Institucional (Universal) + Painel Contextual da Unidade */}
+      <StrategicMapSection
+        evaluations={scopedEvaluations}
+        onOpenObjectiveDrillDown={setDrillDownObjectiveId}
+      />
 
       {/* PM-2 / DPE Verification Governance Strip */}
       {verificationStats.totalCount > 0 ? (
@@ -634,6 +653,18 @@ export function DashboardView() {
                     </div>
                     <button
                       type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDrillDownObjectiveId(objective.id);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#0B1F3A] transition hover:border-[#0B1F3A] hover:bg-[#0B1F3A] hover:text-white cursor-pointer"
+                      title="Abrir Drill-Down em 5 Níveis (4 Ciclos, Mensal, IEs e 5W2H)"
+                    >
+                      <Layers className="h-3.5 w-3.5" />
+                      5 Níveis
+                    </button>
+                    <button
+                      type="button"
                       aria-label={
                         isCollapsed ? 'Expandir objetivo' : 'Recolher objetivo'
                       }
@@ -844,6 +875,12 @@ export function DashboardView() {
         evaluation={detailEvaluation}
         cycleEndYear={activeCycle.endYear}
         onClose={() => setDetailIndicatorId(null)}
+      />
+
+      {/* 5-Level Objective Drill-down Modal */}
+      <ObjectiveDrillDownModal
+        objectiveEvaluation={drillDownObjectiveEval}
+        onClose={() => setDrillDownObjectiveId(null)}
       />
     </div>
   );

@@ -34,6 +34,231 @@ export type VerificationStatus = 'pending_review' | 'verified' | 'returned';
 
 export type CycleStatus = 'vigente' | 'planejamento' | 'encerrado';
 
+export type OrgUnitLevel =
+  | 'estrategico'
+  | 'setorial'
+  | 'operacional'
+  | 'subunidade';
+
+export interface OrgUnit {
+  id: string;
+  code: string;
+  name: string;
+  level: OrgUnitLevel;
+  parentId?: string;
+  headerTitle: string;
+  commanderTitle: string;
+}
+
+export type UserRole =
+  | 'dpe_admin'
+  | 'pm2_auditor'
+  | 'gestor_tatico'
+  | 'executor';
+
+export interface SimulatedUser {
+  id: string;
+  name: string;
+  rankAndName: string;
+  matricula: string;
+  role: UserRole;
+  unitId: string;
+}
+
+/** PDCL / Cadeia de Valor Público (Macrofase III das Diretrizes PEI/PMMS) */
+export type PdclCategory = 'capacidade' | 'esforco' | 'resultado' | 'impacto';
+
+export type MeasurementNature = 'cumulativa' | 'patamar';
+
+/** Dupla Regra Simples do Motor de Cálculo (Seção 4.1 da Especificação PoC) */
+export type CalculationMode = 'regra_a_fases' | 'regra_b_numerica';
+
+export interface AnnualCycleTargets {
+  ciclo1: number;
+  ciclo2: number;
+  ciclo3: number;
+  ciclo4: number;
+}
+
+export interface InitiativeConfig {
+  ieCode: string;
+  objectiveId: string;
+  /** Peso percentual (%) da IE na composição do OE (soma 100% no OE) */
+  weightPercent: number;
+  linkedIndicatorId?: string;
+}
+
+export interface ObjectiveGovernanceConfig {
+  objectiveId: string;
+  /** Unidade Gestora Titular ("Dona do OE") */
+  ownerUnitId: string;
+  /** Metas acumuladas previstas nos 4 Ciclos Anuais de Gestão (total 100%) */
+  cycleTargets: AnnualCycleTargets;
+}
+
+export interface StrategicMapAsset {
+  title: string;
+  imageDataUrl?: string;
+  uploadedAt?: string;
+  uploadedBy?: string;
+}
+
+export type PlanKind = 'setorial' | 'operacional';
+
+export type PlanStatus =
+  | 'rascunho'
+  | 'aguardando_homologacao'
+  | 'homologado'
+  | 'devolvido';
+
+export interface PlanInitiativeAssignment {
+  id: string;
+  objectiveId: string;
+  ieCode: string;
+  indicatorId?: string;
+  executorUnitId: string;
+  executorName: string;
+  assignedAt: string;
+}
+
+/** Documentos 4 (Plano Setorial) e 5 (Plano Operacional) */
+export interface TacticalPlan {
+  id: string;
+  docCode: string;
+  cycleId: string;
+  kind: PlanKind;
+  unitId: string;
+  title: string;
+  status: PlanStatus;
+  assignments: PlanInitiativeAssignment[];
+  createdBy: string;
+  createdAt: string;
+  submittedAt?: string;
+  homologatedBy?: string;
+  homologatedAt?: string;
+  homologationNotes?: string;
+}
+
+export type ActionPlanStatus =
+  | 'rascunho'
+  | 'aguardando_validacao_gestor'
+  | 'em_execucao'
+  | 'devolvido_gestor'
+  | 'concluido';
+
+export type ActionPhaseStatus =
+  | 'pendente'
+  | 'em_validacao_n1'
+  | 'em_homologacao_n2'
+  | 'homologada'
+  | 'devolvida';
+
+export interface ActionPhase {
+  id: string;
+  order: number;
+  title: string;
+  dueDate: string;
+  weightPercent: number;
+  expectedDeliverable: string;
+  status: ActionPhaseStatus;
+}
+
+/** Documento 6 — Plano de Ação 5W2H Faseado */
+export interface ActionPlan5W2H {
+  id: string;
+  docCode: string;
+  cycleId: string;
+  planId: string;
+  objectiveId: string;
+  ieCode: string;
+  indicatorId?: string;
+  unitId: string;
+  ownerUnitId: string;
+  what: string;
+  why: string;
+  where: string;
+  whenStart: string;
+  whenEnd: string;
+  who: string;
+  how: string;
+  howMuch: string;
+  phases: ActionPhase[];
+  status: ActionPlanStatus;
+  createdBy: string;
+  createdAt: string;
+  approvedByGestor?: string;
+  approvedAtGestor?: string;
+  gestorNotes?: string;
+}
+
+export type EvidenceWorkflowStatus =
+  | 'em_validacao_n1'
+  | 'em_homologacao_n2'
+  | 'homologado'
+  | 'devolvido';
+
+export type EvidenceMaterialType =
+  | 'BCG'
+  | 'DOE'
+  | 'Termo de Recebimento'
+  | 'Obra Concluída'
+  | 'Certificado / Capacitação'
+  | 'Sistema em Produção'
+  | 'Relatório Estatístico';
+
+export interface ValidationHistoryEntry {
+  step:
+    | 'submissao'
+    | 'validacao_n1'
+    | 'homologacao_n2'
+    | 'devolucao'
+    | 'parecer_pm2';
+  actorName: string;
+  actorRole: UserRole;
+  unitName: string;
+  timestamp: string;
+  notes?: string;
+}
+
+/** Documento 7 — Relatório de Evidências */
+export interface EvidenceReport {
+  id: string;
+  docCode: string;
+  cycleId: string;
+  actionPlanId: string;
+  objectiveId: string;
+  ieCode: string;
+  indicatorId?: string;
+  phaseId?: string;
+  unitId: string;
+  ownerUnitId: string;
+  period: string;
+  executionSummary: string;
+  successFactors: string;
+  difficultiesGargalos: string;
+  institutionalLearning: string;
+  materialType: EvidenceMaterialType;
+  materialReference: string;
+  materialUrl?: string;
+  attachmentName?: string;
+  numericValue?: number;
+  numericNumerator?: number;
+  numericDenominator?: number;
+  status: EvidenceWorkflowStatus;
+  submittedBy: string;
+  submittedAt: string;
+  validatedN1By?: string;
+  validatedN1At?: string;
+  validatedN1Notes?: string;
+  homologatedN2By?: string;
+  homologatedN2At?: string;
+  homologatedN2Notes?: string;
+  pm2AuditOpinion?: string;
+  pm2AuditedBy?: string;
+  pm2AuditedAt?: string;
+  validationTrail: ValidationHistoryEntry[];
+}
+
 export interface StrategicCycle {
   id: string;
   name: string;
@@ -125,6 +350,13 @@ export interface IndicatorConfig {
   futureSourceNotes: string;
   /** Whether indicator is part of the active PoC Pilot sample */
   inPilotScope: boolean;
+  /** Ficha Técnica obrigatória (Doc 3 / Macrofase III PEI) */
+  pdclCategory: PdclCategory;
+  nature: MeasurementNature;
+  calculationMode: CalculationMode;
+  annualTargets: AnnualCycleTargets;
+  linkedIeCode?: string;
+  formulaDescription?: string;
 }
 
 export interface StrategicStoreState {
@@ -132,12 +364,25 @@ export interface StrategicStoreState {
   isDemoData: boolean;
   updatedAt: string;
   activeCycleId: string;
+  activeUserId: string;
   cycles: StrategicCycle[];
   /** Cycle-scoped configs keyed by cycleId -> indicatorId */
   cycleConfigs: Record<string, Record<string, IndicatorConfig>>;
   /** Legacy alias kept synced with active cycle for backwards compatibility */
   configs: Record<string, IndicatorConfig>;
   measurements: MeasurementRecord[];
+  /** Doc 1 — Mapa Estratégico Institucional */
+  strategicMap: StrategicMapAsset;
+  /** Doc 2 — Titularidade ("Dono do OE") e metas dos 4 Ciclos Anuais */
+  objectiveGovernance: Record<string, ObjectiveGovernanceConfig>;
+  /** Doc 2 — Pesos percentuais (%) e vínculo de indicador por IE */
+  initiativeConfigs: Record<string, InitiativeConfig>;
+  /** Docs 4 & 5 — Planos Setoriais e Operacionais */
+  tacticalPlans: TacticalPlan[];
+  /** Doc 6 — Planos de Ação 5W2H Faseados */
+  actionPlans: ActionPlan5W2H[];
+  /** Doc 7 — Relatórios de Evidências (Fluxo de Dupla Validação) */
+  evidenceReports: EvidenceReport[];
 }
 
 export interface SubMetricEvaluation {

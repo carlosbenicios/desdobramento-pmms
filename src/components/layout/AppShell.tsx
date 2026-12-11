@@ -9,22 +9,33 @@ import {
   BookOpen,
   ClipboardEdit,
   Database,
+  FileText,
+  GitBranch,
   Menu,
   RotateCcw,
   Sparkles,
   Trash2,
+  UserCircle2,
   X,
 } from 'lucide-react';
 import { useStrategicData } from '@/components/providers/StrategicDataProvider';
+import { ROLE_META, SIMULATED_USERS } from '@/lib/domain/org-hierarchy';
 import { PORTARIA_METADATA } from '@/lib/domain/portaria-002-2025';
 
 const NAV_ITEMS = [
   {
     href: '/',
     label: 'Dashboard',
-    subtitle: 'Acompanhamento',
+    subtitle: 'Mapa e Painel',
     icon: BarChart3,
     badgeKey: 'progress' as const,
+  },
+  {
+    href: '/desdobramento',
+    label: 'Desdobramento',
+    subtitle: 'Planos, 5W2H e Evid.',
+    icon: GitBranch,
+    badgeKey: 'workflow' as const,
   },
   {
     href: '/insercao',
@@ -34,9 +45,16 @@ const NAV_ITEMS = [
     badgeKey: 'measured' as const,
   },
   {
+    href: '/relatorios',
+    label: 'Relatórios & PDF',
+    subtitle: 'Parciais e 7 Docs',
+    icon: FileText,
+    badgeKey: 'reports' as const,
+  },
+  {
     href: '/fontes',
     label: 'Fontes',
-    subtitle: 'Catálogo e Bases',
+    subtitle: 'Fichas PDCL e Bases',
     icon: BookOpen,
     badgeKey: 'sources' as const,
   },
@@ -47,9 +65,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const {
     state,
     activeCycle,
+    activeUser,
     summary,
     verificationStats,
+    workflowStats,
     setActiveCycle,
+    setActiveUser,
     resetToEmpty,
     loadDemoData,
     isHydrated,
@@ -66,12 +87,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const renderBadge = (key: 'progress' | 'measured' | 'sources') => {
+  const renderBadge = (
+    key: 'progress' | 'workflow' | 'measured' | 'reports' | 'sources'
+  ) => {
     if (!isHydrated) return null;
     if (key === 'progress') {
       return (
         <span className="tabular-nums shrink-0 whitespace-nowrap rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
           {summary.overallProgress}%
+        </span>
+      );
+    }
+    if (key === 'workflow') {
+      return workflowStats.totalPendingActions > 0 ? (
+        <span
+          className="tabular-nums shrink-0 whitespace-nowrap rounded-md bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-200"
+          title="Pendências de aprovação/homologação no fluxo Ida e Volta"
+        >
+          {workflowStats.totalPendingActions} pend.
+        </span>
+      ) : (
+        <span className="shrink-0 whitespace-nowrap rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-medium text-slate-300">
+          5W2H
         </span>
       );
     }
@@ -89,6 +126,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </span>
       );
     }
+    if (key === 'reports') {
+      return (
+        <span className="shrink-0 whitespace-nowrap rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-medium text-slate-300">
+          7 Docs
+        </span>
+      );
+    }
     return (
       <span className="shrink-0 whitespace-nowrap rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-medium text-slate-300">
         18 OEs
@@ -99,7 +143,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const sidebarContent = (
     <div className="flex h-full flex-col bg-[#0B1F3A] text-white">
       {/* Institutional Brand & Cycle Switcher */}
-      <div className="border-b border-white/10 px-5 py-5">
+      <div className="border-b border-white/10 px-5 py-4 space-y-3">
         <div className="flex items-center gap-3.5">
           <Image
             src="/brasao-pmms.png"
@@ -130,6 +174,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               ))}
             </select>
           </div>
+        </div>
+
+        {/* PoC RBAC Role & Unit Switcher */}
+        <div className="rounded-xl bg-white/[0.06] px-2.5 py-2 ring-1 ring-white/10">
+          <div className="flex items-center justify-between gap-1 text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+            <span className="inline-flex items-center gap-1">
+              <UserCircle2 className="h-3 w-3 text-[#D9B052]" />
+              Perfil PoC
+            </span>
+            <span className="truncate text-[#D9B052]">
+              {ROLE_META[activeUser.role].shortLabel}
+            </span>
+          </div>
+          <select
+            aria-label="Selecionar perfil e unidade PoC"
+            value={activeUser.id}
+            onChange={(e) => setActiveUser(e.target.value)}
+            className="mt-1 w-full cursor-pointer truncate rounded-md border border-white/15 bg-[#071426]/80 px-2 py-1 text-[11px] font-semibold text-white focus:border-[#D9B052] focus:outline-none"
+          >
+            {SIMULATED_USERS.map((u) => (
+              <option
+                key={u.id}
+                value={u.id}
+                className="bg-[#0B1F3A] text-white"
+              >
+                {u.name}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 

@@ -20,8 +20,15 @@ import type {
   StrategicStoreState,
 } from '@/lib/domain/types';
 import {
+  DEFAULT_USER_ID,
+  SIMULATED_USERS,
+} from '@/lib/domain/org-hierarchy';
+import {
   createDefaultConfigs,
+  createDefaultInitiativeConfigs,
+  createDefaultObjectiveGovernance,
   createDemoStoreState,
+  createDemoWorkflowSeed,
   createEmptyStoreState,
   STORE_SCHEMA_VERSION,
 } from './seed-demo';
@@ -77,6 +84,14 @@ function mergeCycleConfigs(
             typeof saved.inPilotScope === 'boolean'
               ? saved.inPilotScope
               : defaults[ind.id].inPilotScope,
+          pdclCategory: saved.pdclCategory ?? defaults[ind.id].pdclCategory,
+          nature: saved.nature ?? defaults[ind.id].nature,
+          calculationMode:
+            saved.calculationMode ?? defaults[ind.id].calculationMode,
+          annualTargets: saved.annualTargets ?? defaults[ind.id].annualTargets,
+          linkedIeCode: saved.linkedIeCode ?? defaults[ind.id].linkedIeCode,
+          formulaDescription:
+            saved.formulaDescription ?? defaults[ind.id].formulaDescription,
         };
       }
     }
@@ -86,7 +101,12 @@ function mergeCycleConfigs(
 
 function hydrateWithDefaults(raw: Partial<StrategicStoreState>): StrategicStoreState {
   const isLegacyV1 = (raw.schemaVersion ?? 1) < 2;
+  const isLegacyPreV4 = (raw.schemaVersion ?? 1) < 4;
   const isDemo = Boolean(raw.isDemoData);
+  const nowIso =
+    typeof raw.updatedAt === 'string'
+      ? raw.updatedAt
+      : new Date().toISOString();
 
   const cycles: StrategicCycle[] =
     Array.isArray(raw.cycles) && raw.cycles.length > 0
@@ -97,6 +117,11 @@ function hydrateWithDefaults(raw: Partial<StrategicStoreState>): StrategicStoreS
     raw.activeCycleId && cycles.some((c) => c.id === raw.activeCycleId)
       ? raw.activeCycleId
       : cycles[0].id || DEFAULT_CYCLE_ID;
+
+  const activeUserId =
+    raw.activeUserId && SIMULATED_USERS.some((u) => u.id === raw.activeUserId)
+      ? raw.activeUserId
+      : DEFAULT_USER_ID;
 
   const cycleConfigs: Record<string, Record<string, IndicatorConfig>> = {};
   for (const cycle of cycles) {
@@ -118,18 +143,45 @@ function hydrateWithDefaults(raw: Partial<StrategicStoreState>): StrategicStoreS
       m.verificationStatus ?? (isDemo ? 'verified' : 'pending_review'),
   }));
 
+  const defaultObjGov = createDefaultObjectiveGovernance();
+  const objectiveGovernance = {
+    ...defaultObjGov,
+    ...(raw.objectiveGovernance ?? {}),
+  };
+
+  const defaultIeConfigs = createDefaultInitiativeConfigs();
+  const initiativeConfigs = {
+    ...defaultIeConfigs,
+    ...(raw.initiativeConfigs ?? {}),
+  };
+
+  const demoWorkflow =
+    isDemo && isLegacyPreV4 ? createDemoWorkflowSeed(nowIso) : null;
+
   return {
     schemaVersion: STORE_SCHEMA_VERSION,
     isDemoData: isDemo,
-    updatedAt:
-      typeof raw.updatedAt === 'string'
-        ? raw.updatedAt
-        : new Date().toISOString(),
+    updatedAt: nowIso,
     activeCycleId,
+    activeUserId,
     cycles,
     cycleConfigs,
     configs: cycleConfigs[activeCycleId] ?? createDefaultConfigs(),
     measurements,
+    strategicMap: raw.strategicMap ?? {
+      title: 'Mapa Estratégico Institucional — PMMS (PEI / DDE)',
+    },
+    objectiveGovernance,
+    initiativeConfigs,
+    tacticalPlans: Array.isArray(raw.tacticalPlans)
+      ? raw.tacticalPlans
+      : (demoWorkflow?.tacticalPlans ?? []),
+    actionPlans: Array.isArray(raw.actionPlans)
+      ? raw.actionPlans
+      : (demoWorkflow?.actionPlans ?? []),
+    evidenceReports: Array.isArray(raw.evidenceReports)
+      ? raw.evidenceReports
+      : (demoWorkflow?.evidenceReports ?? []),
   };
 }
 

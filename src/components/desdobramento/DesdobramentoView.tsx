@@ -1,0 +1,186 @@
+'use client';
+
+import React, { useState } from 'react';
+import Link from 'next/link';
+import {
+  BarChart3,
+  ClipboardList,
+  FileBadge2,
+  FileCheck2,
+  ShieldCheck,
+} from 'lucide-react';
+import { useStrategicData } from '@/components/providers/StrategicDataProvider';
+import { ROLE_META } from '@/lib/domain/org-hierarchy';
+import { TacticalPlansPanel } from './TacticalPlansPanel';
+import { ActionPlans5W2HPanel } from './ActionPlans5W2HPanel';
+import { EvidenceReportsPanel } from './EvidenceReportsPanel';
+import { DualValidationQueue } from './DualValidationQueue';
+
+type DesdobramentoTab = 'planos' | '5w2h' | 'evidencias' | 'validacao';
+
+export function DesdobramentoView() {
+  const {
+    activeCycle,
+    activeUser,
+    activeUserUnit,
+    cycleTacticalPlans,
+    cycleActionPlans,
+    cycleEvidenceReports,
+    workflowStats,
+    isHydrated,
+  } = useStrategicData();
+
+  const [activeTab, setActiveTab] = useState<DesdobramentoTab>('planos');
+  const [preselectedPlanId, setPreselectedPlanId] = useState<
+    string | undefined
+  >(undefined);
+  const [preselectedActionId, setPreselectedActionId] = useState<
+    string | undefined
+  >(undefined);
+
+  if (!isHydrated) {
+    return (
+      <div className="space-y-4 animate-pulse">
+        <div className="h-28 rounded-2xl bg-slate-200/70" />
+        <div className="h-96 rounded-2xl bg-slate-200/70" />
+      </div>
+    );
+  }
+
+  const roleMeta = ROLE_META[activeUser.role];
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <header className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:p-6">
+        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-md bg-[#0B1F3A] px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-[#D9B052]">
+                DESDOBRAMENTO &ldquo;IDA E VOLTA&rdquo;
+              </span>
+              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-[#0B1F3A]">
+                {activeCycle.name}
+              </span>
+              <span
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${roleMeta.badgeClass}`}
+              >
+                {roleMeta.label} • {activeUserUnit.code}
+              </span>
+            </div>
+            <h1 className="mt-2 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+              Planos Setoriais/Operacionais, 5W2H e Dupla Validação
+            </h1>
+            <p className="mt-1 text-xs text-slate-600 sm:text-sm">
+              Fluxo bidirecional completo: Rol Taxativo (Docs 4 e 5) → Plano de
+              Ação 5W2H Faseado (Doc 6) → Relatório de Evidências (Doc 7) →
+              Validação N1 (Gestor OE) → Homologação N2 (DPE).
+            </p>
+          </div>
+
+          <Link
+            href="/"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+          >
+            <BarChart3 className="h-3.5 w-3.5 text-[#0B1F3A]" />
+            Voltar ao Mapa
+          </Link>
+        </div>
+
+        {/* 4 Tabs */}
+        <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab('planos')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+              activeTab === 'planos'
+                ? 'bg-[#0B1F3A] text-white shadow-xs'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            <FileCheck2 className="h-3.5 w-3.5" />
+            Docs 4 e 5: Planos ({cycleTacticalPlans.length})
+            {workflowStats.plansAwaitingHomologation > 0 ? (
+              <span className="tabular-nums rounded-full bg-amber-400 px-1.5 py-0.2 text-[10px] font-extrabold text-[#071426]">
+                {workflowStats.plansAwaitingHomologation}
+              </span>
+            ) : null}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('5w2h')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+              activeTab === '5w2h'
+                ? 'bg-[#0B1F3A] text-white shadow-xs'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            <ClipboardList className="h-3.5 w-3.5" />
+            Doc 6: Planos 5W2H ({cycleActionPlans.length})
+            {workflowStats.actionPlansAwaitingGestor > 0 ? (
+              <span className="tabular-nums rounded-full bg-amber-400 px-1.5 py-0.2 text-[10px] font-extrabold text-[#071426]">
+                {workflowStats.actionPlansAwaitingGestor}
+              </span>
+            ) : null}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('evidencias')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+              activeTab === 'evidencias'
+                ? 'bg-[#0B1F3A] text-white shadow-xs'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            <FileBadge2 className="h-3.5 w-3.5" />
+            Doc 7: Evidências ({cycleEvidenceReports.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('validacao')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+              activeTab === 'validacao'
+                ? 'bg-[#0B1F3A] text-white shadow-xs'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Dupla Validação N1/N2 &amp; PM-2
+            {workflowStats.evidencesAwaitingN1 +
+              workflowStats.evidencesAwaitingN2 >
+            0 ? (
+              <span className="tabular-nums rounded-full bg-amber-400 px-1.5 py-0.2 text-[10px] font-extrabold text-[#071426]">
+                {workflowStats.evidencesAwaitingN1 +
+                  workflowStats.evidencesAwaitingN2}
+              </span>
+            ) : null}
+          </button>
+        </div>
+      </header>
+
+      {activeTab === 'planos' ? (
+        <TacticalPlansPanel
+          onGoToActionPlan={(planId) => {
+            setPreselectedPlanId(planId);
+            setActiveTab('5w2h');
+          }}
+        />
+      ) : activeTab === '5w2h' ? (
+        <ActionPlans5W2HPanel
+          initialPlanId={preselectedPlanId}
+          onGoToEvidence={(actionPlanId) => {
+            setPreselectedActionId(actionPlanId);
+            setActiveTab('evidencias');
+          }}
+        />
+      ) : activeTab === 'evidencias' ? (
+        <EvidenceReportsPanel initialActionPlanId={preselectedActionId} />
+      ) : (
+        <DualValidationQueue />
+      )}
+    </div>
+  );
+}

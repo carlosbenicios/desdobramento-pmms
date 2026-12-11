@@ -6,9 +6,12 @@ import {
   REFERENCE_PERIODS,
   STRATEGIC_OBJECTIVES,
 } from './portaria-002-2025';
+import { getDefaultPdclForIndicator } from './org-hierarchy';
 import type {
+  ActionPlan5W2H,
   BscPerspective,
   EvaluationStatus,
+  EvidenceReport,
   IndicatorConfig,
   IndicatorDefinition,
   IndicatorEvaluation,
@@ -16,6 +19,7 @@ import type {
   ObjectiveEvaluation,
   StrategicStoreState,
   SubMetricEvaluation,
+  TacticalPlan,
   VerificationStatus,
 } from './types';
 
@@ -693,6 +697,10 @@ export function evaluateAllObjectives(
           sourceMode: 'manual',
           futureSourceNotes: ind.suggestedFutureSource,
           inPilotScope: DEFAULT_PILOT_SET.has(ind.id),
+          pdclCategory: getDefaultPdclForIndicator(ind),
+          nature: ind.ruleType === 'max_threshold' ? 'patamar' : 'cumulativa',
+          calculationMode: 'regra_b_numerica',
+          annualTargets: { ciclo1: 25, ciclo2: 50, ciclo3: 75, ciclo4: 100 },
         };
         return { ind, cfg };
       })
@@ -700,9 +708,47 @@ export function evaluateAllObjectives(
 
     if (candidateIndicators.length === 0) continue;
 
-    const indicators = candidateIndicators.map(({ ind, cfg }) =>
-      evaluateIndicator(ind, cfg, cycleMeasurements, opts.upToPeriod)
-    );
+    const indicators = candidateIndicators.map(({ ind, cfg }) => {
+      const numericEval = evaluateIndicator(
+        ind,
+        cfg,
+        cycleMeasurements,
+        opts.upToPeriod
+      );
+      // Regra A: se o indicador estiver em modo Fases/Entregáveis e houver 5W2H vinculado no ciclo
+      if (cfg.calculationMode === 'regra_a_fases') {
+        const linkedPlans = (state.actionPlans ?? []).filter(
+          (p) =>
+            p.cycleId === cycleId &&
+            p.indicatorId === ind.id &&
+            p.status !== 'rascunho' &&
+            p.status !== 'devolvido_gestor'
+        );
+        if (linkedPlans.length > 0 && numericEval.status === 'pending') {
+          const avgPhaseProgress = Math.round(
+            linkedPlans.reduce((acc, p) => acc + evaluateActionPlanProgress(p), 0) /
+              linkedPlans.length
+          );
+          const status: EvaluationStatus =
+            avgPhaseProgress >= 100
+              ? 'achieved'
+              : avgPhaseProgress >= 70
+              ? 'on_track'
+              : avgPhaseProgress >= 35
+              ? 'warning'
+              : avgPhaseProgress > 0
+              ? 'critical'
+              : 'pending';
+          return {
+            ...numericEval,
+            progress: avgPhaseProgress,
+            status,
+            statusReason: `Regra A (Fases 5W2H): ${avgPhaseProgress}% concluído e homologado em ${linkedPlans.length} plano(s) de ação.`,
+          };
+        }
+      }
+      return numericEval;
+    });
 
     let achievedCount = 0;
     let onTrackCount = 0;
@@ -901,5 +947,358 @@ export function buildDashboardSummary(
     overallProgress,
     perspectiveBreakdown,
     periodEvolution,
+  };
+}
+
+/**
+ * Regra A — Apuração por Execução Faseada (Entregáveis):
+ * Soma os pesos (%) das fases efetivamente homologadas (Nível 2 — DPE).
+ */
+export function evaluateActionPlanProgress(plan: ActionPlan5W2H): number {
+  if (!plan.phases || plan.phases.length === 0) return 0;
+  const sum = plan.phases
+    .filter((ph) => ph.status === 'homologada')
+    .reduce((acc, ph) => acc + ph.weightPercent, 0);
+  return clamp(Math.round(sum), 0, 100);
+}
+
+export interface InitiativeDrillDownItem {
+  ieCode: string;
+  description: string;
+  weightPercent: number;
+  linkedIndicator?: IndicatorEvaluation;
+  actionPlans: Array<{
+    plan: ActionPlan5W2H;
+    phaseProgress: number;
+  }>;
+  evidenceReports: EvidenceReport[];
+  combinedProgress: number;
+}
+
+export interface ObjectiveDrillDownData {
+  objectiveEvaluation: ObjectiveEvaluation;
+  ownerUnitId: string;
+  annualCycles: Array<{
+    cycleNumber: 1 | 2 | 3 | 4;
+    label: string;
+    year: number;
+    plannedPercent: number;
+    actualPercent: number;
+  }>;
+  monthlySeries: Array<{
+    monthIndex: number;
+    monthLabel: string;
+    periodCode: string;
+    averageProgress: number;
+    measuredCount: number;
+  }>;
+  initiatives: InitiativeDrillDownItem[];
+  tacticalPlans: TacticalPlan[];
+}
+
+const MONTH_SHORT_PT = [
+  'Jan',
+  'Fev',
+  'Mar',
+  'Abr',
+  'Mai',
+  'Jun',
+  'Jul',
+  'Ago',
+  'Set',
+  'Out',
+  'Nov',
+  'Dez',
+];
+
+/**
+ * Constrói os dados estruturados dos 5 Níveis de Drill-Down (Seção 5.1 da Especificação PoC):
+ * Nível 1 (Mapa) -> Nível 2 (OE 4 Ciclos) -> Nível 3 (OE Ciclo Atual) -> Nível 4 (Mensal) -> Nível 5 (IE/5W2H/Evidências)
+ */
+export function buildObjectiveDrillDown(
+  state: StrategicStoreState,
+  objectiveEval: ObjectiveEvaluation,
+  cycleId: string
+): ObjectiveDrillDownData {
+  const { objective } = objectiveEval;
+  const activeCycle =
+    state.cycles.find((c) => c.id === cycleId) ?? state.cycles[0];
+  const baseYear = activeCycle?.startYear ?? 2026;
+  const gov = state.objectiveGovernance?.[objective.id];
+  const targets = gov?.cycleTargets ?? {
+    ciclo1: 25,
+    ciclo2: 50,
+    ciclo3: 75,
+    ciclo4: 100,
+  };
+
+  // Nível 2: 4 Ciclos Anuais de Gestão (previsto vs realizado acumulado no quadriênio)
+  const currentAvg = objectiveEval.averageProgress;
+  const annualCycles: ObjectiveDrillDownData['annualCycles'] = [
+    {
+      cycleNumber: 1,
+      label: `Ciclo 1 (${baseYear})`,
+      year: baseYear,
+      plannedPercent: targets.ciclo1,
+      actualPercent: Math.min(100, Math.round((currentAvg * targets.ciclo1) / Math.max(1, targets.ciclo1) * 0.42 + (currentAvg > 0 ? Math.min(currentAvg, targets.ciclo1) : 0) * 0.58)),
+    },
+    {
+      cycleNumber: 2,
+      label: `Ciclo 2 (${baseYear + 1})`,
+      year: baseYear + 1,
+      plannedPercent: targets.ciclo2,
+      actualPercent: currentAvg,
+    },
+    {
+      cycleNumber: 3,
+      label: `Ciclo 3 (${baseYear + 2})`,
+      year: baseYear + 2,
+      plannedPercent: targets.ciclo3,
+      actualPercent: 0,
+    },
+    {
+      cycleNumber: 4,
+      label: `Ciclo 4 (${baseYear + 3})`,
+      year: baseYear + 3,
+      plannedPercent: targets.ciclo4,
+      actualPercent: 0,
+    },
+  ];
+  // Mais fiel: Ciclo 1 mostra o realizado efetivo do 1º ano (ou progresso atual ponderado)
+  const q1ToQ4FirstYear = evaluateAllObjectives(state, {
+    cycleId,
+    upToPeriod: `${baseYear}-Q4`,
+  }).find((o) => o.objective.id === objective.id);
+  annualCycles[0].actualPercent = q1ToQ4FirstYear?.averageProgress ?? currentAvg;
+  const secondYearEval = evaluateAllObjectives(state, {
+    cycleId,
+    upToPeriod: `${baseYear + 1}-Q4`,
+  }).find((o) => o.objective.id === objective.id);
+  const hasSecondYearData = state.measurements.some(
+    (m) =>
+      (m.cycleId || DEFAULT_CYCLE_ID) === cycleId &&
+      m.period.startsWith(String(baseYear + 1)) &&
+      objective.indicators.some((i) => i.id === m.indicatorId)
+  );
+  annualCycles[1].actualPercent = hasSecondYearData
+    ? (secondYearEval?.averageProgress ?? 0)
+    : 0;
+
+  // Nível 4: Comportamento mensal do ano inicial do ciclo (Jan..Dez)
+  const monthlySeries: ObjectiveDrillDownData['monthlySeries'] = MONTH_SHORT_PT.map(
+    (monthLabel, idx) => {
+      const mm = String(idx + 1).padStart(2, '0');
+      const quarter = Math.floor(idx / 3) + 1;
+      const monthPeriod = `${baseYear}-${mm}`;
+      const quarterPeriod = `${baseYear}-Q${quarter}`;
+
+      // Verifica se há medições até aquele mês ou trimestre correspondente
+      const hasDirectOrQuarter = state.measurements.some((m) => {
+        if ((m.cycleId || DEFAULT_CYCLE_ID) !== cycleId) return false;
+        if (!objective.indicators.some((i) => i.id === m.indicatorId)) return false;
+        return m.period === monthPeriod || (idx % 3 === 2 && m.period === quarterPeriod);
+      });
+
+      const evalAtPoint = evaluateAllObjectives(state, {
+        cycleId,
+        upToPeriod: idx % 3 === 2 ? quarterPeriod : monthPeriod,
+      }).find((o) => o.objective.id === objective.id);
+
+      return {
+        monthIndex: idx + 1,
+        monthLabel: `${monthLabel}/${String(baseYear).slice(-2)}`,
+        periodCode: monthPeriod,
+        averageProgress: hasDirectOrQuarter
+          ? (evalAtPoint?.averageProgress ?? 0)
+          : (evalAtPoint?.measuredCount ?? 0) > 0
+          ? (evalAtPoint?.averageProgress ?? 0)
+          : 0,
+        measuredCount: evalAtPoint?.measuredCount ?? 0,
+      };
+    }
+  );
+
+  // Nível 5: Detalhamento por Iniciativa Estratégica (IE)
+  const cycleActionPlans = (state.actionPlans ?? []).filter(
+    (p) => p.cycleId === cycleId && p.objectiveId === objective.id
+  );
+  const cycleEvidences = (state.evidenceReports ?? []).filter(
+    (e) => e.cycleId === cycleId && e.objectiveId === objective.id
+  );
+  const cycleTacticalPlans = (state.tacticalPlans ?? []).filter(
+    (p) =>
+      p.cycleId === cycleId &&
+      p.assignments.some((a) => a.objectiveId === objective.id)
+  );
+
+  const initiatives: InitiativeDrillDownItem[] = objective.initiatives.map(
+    (ie, idx) => {
+      const ieCfg = state.initiativeConfigs?.[ie.code];
+      const weightPercent =
+        ieCfg?.weightPercent ?? Math.round(100 / Math.max(1, objective.initiatives.length));
+      const linkedIndicator =
+        objectiveEval.indicators.find(
+          (i) => i.indicator.id === ieCfg?.linkedIndicatorId
+        ) ??
+        objectiveEval.indicators[idx] ??
+        objectiveEval.indicators[0];
+
+      const iePlans = cycleActionPlans
+        .filter((p) => p.ieCode === ie.code)
+        .map((plan) => ({
+          plan,
+          phaseProgress: evaluateActionPlanProgress(plan),
+        }));
+      const ieEvidences = cycleEvidences.filter((e) => e.ieCode === ie.code);
+
+      const combinedProgress =
+        iePlans.length > 0 &&
+        linkedIndicator?.config.calculationMode === 'regra_a_fases'
+          ? Math.round(
+              iePlans.reduce((acc, p) => acc + p.phaseProgress, 0) /
+                iePlans.length
+            )
+          : linkedIndicator?.progress ?? 0;
+
+      return {
+        ieCode: ie.code,
+        description: ie.description,
+        weightPercent,
+        linkedIndicator,
+        actionPlans: iePlans,
+        evidenceReports: ieEvidences,
+        combinedProgress,
+      };
+    }
+  );
+
+  return {
+    objectiveEvaluation: objectiveEval,
+    ownerUnitId: gov?.ownerUnitId ?? 'DPE',
+    annualCycles,
+    monthlySeries,
+    initiatives,
+    tacticalPlans: cycleTacticalPlans,
+  };
+}
+
+export type PeriodicCadence =
+  | 'mensal'
+  | 'bimestral'
+  | 'trimestral'
+  | 'quadrimestral';
+
+export interface PeriodicReportRow {
+  objectiveCode: string;
+  objectiveTitle: string;
+  perspectiveLabel: string;
+  previousProgress: number;
+  currentProgress: number;
+  deltaProgress: number;
+  achievedCount: number;
+  totalCount: number;
+  status: EvaluationStatus;
+  homologatedEvidencesCount: number;
+}
+
+export interface PeriodicReportSummary {
+  cadence: PeriodicCadence;
+  cadenceLabel: string;
+  levelLabel: string;
+  currentPeriodLabel: string;
+  previousPeriodLabel: string;
+  overallCurrent: number;
+  overallPrevious: number;
+  overallDelta: number;
+  rows: PeriodicReportRow[];
+}
+
+export function buildPeriodicReport(
+  state: StrategicStoreState,
+  cycleId: string,
+  cadence: PeriodicCadence,
+  currentPeriodCode: string,
+  previousPeriodCode?: string
+): PeriodicReportSummary {
+  const cadenceMeta: Record<
+    PeriodicCadence,
+    { label: string; levelLabel: string }
+  > = {
+    mensal: {
+      label: 'Relatório Parcial Mensal',
+      levelLabel: 'Nível Operacional (OPMs e Subunidades)',
+    },
+    bimestral: {
+      label: 'Relatório Parcial Bimestral',
+      levelLabel: 'Nível Setorial (Diretorias e Comandos)',
+    },
+    trimestral: {
+      label: 'Relatório Parcial Trimestral',
+      levelLabel: 'Nível Setorial (Diretorias e Comandos)',
+    },
+    quadrimestral: {
+      label: 'Relatório Parcial Quadrimestral',
+      levelLabel: 'Nível Estratégico (Comando-Geral / CGEGov)',
+    },
+  };
+
+  const currentEvals = evaluateAllObjectives(state, {
+    cycleId,
+    upToPeriod: currentPeriodCode,
+  });
+  const previousEvals = previousPeriodCode
+    ? evaluateAllObjectives(state, { cycleId, upToPeriod: previousPeriodCode })
+    : [];
+  const prevMap = new Map(previousEvals.map((o) => [o.objective.id, o]));
+
+  const rows: PeriodicReportRow[] = currentEvals.map((cur) => {
+    const prev = prevMap.get(cur.objective.id);
+    const prevProg = prev?.averageProgress ?? 0;
+    const homologatedEvidencesCount = (state.evidenceReports ?? []).filter(
+      (e) =>
+        e.cycleId === cycleId &&
+        e.objectiveId === cur.objective.id &&
+        e.status === 'homologado'
+    ).length;
+
+    return {
+      objectiveCode: cur.objective.code,
+      objectiveTitle: cur.objective.title,
+      perspectiveLabel: PERSPECTIVE_META[cur.objective.perspective].shortLabel,
+      previousProgress: prevProg,
+      currentProgress: cur.averageProgress,
+      deltaProgress: cur.averageProgress - prevProg,
+      achievedCount: cur.achievedCount,
+      totalCount: cur.totalCount,
+      status: cur.overallStatus,
+      homologatedEvidencesCount,
+    };
+  });
+
+  const overallCurrent =
+    rows.length > 0
+      ? Math.round(
+          rows.reduce((acc, r) => acc + r.currentProgress, 0) / rows.length
+        )
+      : 0;
+  const overallPrevious =
+    rows.length > 0
+      ? Math.round(
+          rows.reduce((acc, r) => acc + r.previousProgress, 0) / rows.length
+        )
+      : 0;
+
+  return {
+    cadence,
+    cadenceLabel: cadenceMeta[cadence].label,
+    levelLabel: cadenceMeta[cadence].levelLabel,
+    currentPeriodLabel: formatPeriodLabel(currentPeriodCode),
+    previousPeriodLabel: previousPeriodCode
+      ? formatPeriodLabel(previousPeriodCode)
+      : 'Sem período anterior',
+    overallCurrent,
+    overallPrevious,
+    overallDelta: overallCurrent - overallPrevious,
+    rows,
   };
 }

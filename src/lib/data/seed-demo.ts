@@ -3,32 +3,115 @@ import {
   DEFAULT_CYCLE_ID,
   DEFAULT_CYCLES,
   PILOT_PRESET_IDS,
+  STRATEGIC_OBJECTIVES,
 } from '@/lib/domain/portaria-002-2025';
+import {
+  DEFAULT_USER_ID,
+  getDefaultOwnerUnitForObjective,
+  getDefaultPdclForIndicator,
+} from '@/lib/domain/org-hierarchy';
 import type {
+  ActionPlan5W2H,
+  EvidenceReport,
   IndicatorConfig,
+  InitiativeConfig,
   MeasurementRecord,
+  ObjectiveGovernanceConfig,
   StrategicStoreState,
+  TacticalPlan,
   VerificationStatus,
 } from '@/lib/domain/types';
 
-export const STORE_SCHEMA_VERSION = 3;
+export const STORE_SCHEMA_VERSION = 4;
 
 const DEFAULT_PILOT_SET = new Set(PILOT_PRESET_IDS.estratificado);
+
+export function createDefaultObjectiveGovernance(): Record<
+  string,
+  ObjectiveGovernanceConfig
+> {
+  const map: Record<string, ObjectiveGovernanceConfig> = {};
+  for (const oe of STRATEGIC_OBJECTIVES) {
+    map[oe.id] = {
+      objectiveId: oe.id,
+      ownerUnitId: getDefaultOwnerUnitForObjective(oe.id),
+      cycleTargets: {
+        ciclo1: 25,
+        ciclo2: 50,
+        ciclo3: 75,
+        ciclo4: 100,
+      },
+    };
+  }
+  return map;
+}
+
+export function createDefaultInitiativeConfigs(): Record<
+  string,
+  InitiativeConfig
+> {
+  const map: Record<string, InitiativeConfig> = {};
+  for (const oe of STRATEGIC_OBJECTIVES) {
+    const count = Math.max(1, oe.initiatives.length);
+    const baseWeight = Math.floor(100 / count);
+    const remainder = 100 - baseWeight * count;
+    oe.initiatives.forEach((ie, idx) => {
+      map[ie.code] = {
+        ieCode: ie.code,
+        objectiveId: oe.id,
+        weightPercent: baseWeight + (idx === 0 ? remainder : 0),
+        linkedIndicatorId:
+          oe.indicators[idx]?.id ?? oe.indicators[0]?.id,
+      };
+    });
+  }
+  return map;
+}
 
 export function createDefaultConfigs(
   baselineYear = 2025
 ): Record<string, IndicatorConfig> {
   const configs: Record<string, IndicatorConfig> = {};
-  for (const ind of ALL_INDICATORS) {
-    configs[ind.id] = {
-      indicatorId: ind.id,
-      baselineYear,
-      responsibleUnit: ind.defaultResponsible,
-      frequency: ind.defaultFrequency,
-      sourceMode: 'manual',
-      futureSourceNotes: ind.suggestedFutureSource,
-      inPilotScope: DEFAULT_PILOT_SET.has(ind.id),
-    };
+  for (const oe of STRATEGIC_OBJECTIVES) {
+    oe.indicators.forEach((ind, idx) => {
+      const isPhaseFriendly =
+        ind.ruleType === 'percentage_target' &&
+        (ind.id === 'IND-06.1' ||
+          ind.id === 'IND-07.3' ||
+          ind.id === 'IND-09.1' ||
+          ind.id === 'IND-10.1' ||
+          ind.id === 'IND-14.1');
+      configs[ind.id] = {
+        indicatorId: ind.id,
+        baselineYear,
+        responsibleUnit: ind.defaultResponsible,
+        frequency: ind.defaultFrequency,
+        sourceMode: 'manual',
+        futureSourceNotes: ind.suggestedFutureSource,
+        inPilotScope: DEFAULT_PILOT_SET.has(ind.id),
+        pdclCategory: getDefaultPdclForIndicator(ind),
+        nature:
+          ind.ruleType === 'max_threshold' ? 'patamar' : 'cumulativa',
+        calculationMode: isPhaseFriendly
+          ? 'regra_a_fases'
+          : 'regra_b_numerica',
+        annualTargets: {
+          ciclo1: 25,
+          ciclo2: 50,
+          ciclo3: 75,
+          ciclo4: 100,
+        },
+        linkedIeCode: oe.initiatives[idx]?.code ?? oe.initiatives[0]?.code,
+        formulaDescription:
+          ind.ruleType === 'max_threshold'
+            ? `Manter valor apurado abaixo de ${ind.targetValue} ${ind.unit}`
+            : ind.ruleType === 'percentage_target' || ind.ruleType === 'min_target'
+            ? `(Valor Realizado / ${ind.targetValue} ${ind.unit}) × 100`
+            : ind.ruleType === 'percent_increase'
+            ? `((Valor Atual - Base ${baselineYear}) / Base ${baselineYear}) × 100 ≥ +${ind.targetPercentChange}%`
+            : `((Base ${baselineYear} - Valor Atual) / Base ${baselineYear}) × 100 ≥ ${ind.targetPercentChange}%`,
+      };
+    });
   }
   return configs;
 }
@@ -41,6 +124,7 @@ export function createEmptyStoreState(): StrategicStoreState {
     isDemoData: false,
     updatedAt: new Date().toISOString(),
     activeCycleId: DEFAULT_CYCLE_ID,
+    activeUserId: DEFAULT_USER_ID,
     cycles: DEFAULT_CYCLES.map((c) => ({ ...c })),
     cycleConfigs: {
       'DDE-2026-2027': configs2026,
@@ -48,7 +132,535 @@ export function createEmptyStoreState(): StrategicStoreState {
     },
     configs: configs2026,
     measurements: [],
+    strategicMap: {
+      title: 'Mapa Estratégico Institucional — PMMS (PEI / DDE)',
+    },
+    objectiveGovernance: createDefaultObjectiveGovernance(),
+    initiativeConfigs: createDefaultInitiativeConfigs(),
+    tacticalPlans: [],
+    actionPlans: [],
+    evidenceReports: [],
   };
+}
+
+export function createDemoWorkflowSeed(nowIso: string): {
+  tacticalPlans: TacticalPlan[];
+  actionPlans: ActionPlan5W2H[];
+  evidenceReports: EvidenceReport[];
+} {
+  const tacticalPlans: TacticalPlan[] = [
+    {
+      id: 'plan-ps-cpm-001',
+      docCode: 'PMMS-PS-2026-CPM-001',
+      cycleId: DEFAULT_CYCLE_ID,
+      kind: 'setorial',
+      unitId: 'CPM',
+      title: 'Plano Setorial do CPM — Enfrentamento a Crimes Violentos (OE 1)',
+      status: 'homologado',
+      assignments: [
+        {
+          id: 'asg-cpm-1',
+          objectiveId: 'OE-01',
+          ieCode: 'OE1.IE1',
+          indicatorId: 'IND-01.1',
+          executorUnitId: '1BPM-P3',
+          executorName: 'Cap QOPM Chefe da P3 (1º BPM)',
+          assignedAt: '2026-01-18T12:00:00.000Z',
+        },
+        {
+          id: 'asg-cpm-2',
+          objectiveId: 'OE-01',
+          ieCode: 'OE1.IE12',
+          indicatorId: 'IND-01.2',
+          executorUnitId: '9BPM-P3',
+          executorName: 'Cap QOPM Chefe da P3 (9º BPM)',
+          assignedAt: '2026-01-18T12:00:00.000Z',
+        },
+      ],
+      createdBy: 'Cel QOPM Comandante do CPM',
+      createdAt: '2026-01-18T12:00:00.000Z',
+      submittedAt: '2026-01-20T14:30:00.000Z',
+      homologatedBy: 'TC QOPM Kirly Douglas (DPE)',
+      homologatedAt: '2026-01-22T16:10:00.000Z',
+      homologationNotes:
+        'Rol taxativo aderente ao OE 1; baseline pactuada e congelada para o Ciclo 1.',
+    },
+    {
+      id: 'plan-po-1bpm-001',
+      docCode: 'PMMS-PO-2026-1BPM-001',
+      cycleId: DEFAULT_CYCLE_ID,
+      kind: 'operacional',
+      unitId: '1BPM',
+      title: 'Plano Operacional do 1º BPM — Reestruturação de Radiopatrulha e Comunitário',
+      status: 'homologado',
+      assignments: [
+        {
+          id: 'asg-1bpm-1',
+          objectiveId: 'OE-01',
+          ieCode: 'OE1.IE1',
+          indicatorId: 'IND-01.1',
+          executorUnitId: '1BPM-P3',
+          executorName: 'Cap QOPM Chefe da P3 (1º BPM)',
+          assignedAt: '2026-01-25T10:00:00.000Z',
+        },
+      ],
+      createdBy: 'Ten-Cel QOPM Comandante do 1º BPM',
+      createdAt: '2026-01-25T10:00:00.000Z',
+      submittedAt: '2026-01-26T09:15:00.000Z',
+      homologatedBy: 'Maj QOPM Wardivan Araújo (DPE)',
+      homologatedAt: '2026-01-28T15:40:00.000Z',
+      homologationNotes: 'Homologado e ativo; autorizada elaboração do Plano 5W2H.',
+    },
+    {
+      id: 'plan-ps-deip-002',
+      docCode: 'PMMS-PS-2026-DEIP-002',
+      cycleId: DEFAULT_CYCLE_ID,
+      kind: 'setorial',
+      unitId: 'DEIP',
+      title: 'Plano Setorial da DEIP — Nivelamento e Treinamento Continuado (OE 14)',
+      status: 'homologado',
+      assignments: [
+        {
+          id: 'asg-deip-1',
+          objectiveId: 'OE-14',
+          ieCode: 'OE14.IE1',
+          indicatorId: 'IND-14.1',
+          executorUnitId: 'APM-DE',
+          executorName: 'Cap QOPM Chefe Div. Ensino (APM)',
+          assignedAt: '2026-01-21T11:00:00.000Z',
+        },
+        {
+          id: 'asg-deip-2',
+          objectiveId: 'OE-14',
+          ieCode: 'OE14.IE4',
+          indicatorId: 'IND-14.2',
+          executorUnitId: 'APM-DE',
+          executorName: 'Cap QOPM Chefe Div. Ensino (APM)',
+          assignedAt: '2026-01-21T11:00:00.000Z',
+        },
+      ],
+      createdBy: 'Cel QOPM Diretor da DEIP',
+      createdAt: '2026-01-21T11:00:00.000Z',
+      submittedAt: '2026-01-22T10:00:00.000Z',
+      homologatedBy: 'TC QOPM Kirly Douglas (DPE)',
+      homologatedAt: '2026-01-24T17:00:00.000Z',
+      homologationNotes: 'Plano setorial homologado com metas de capacitação do Ciclo 1.',
+    },
+    {
+      id: 'plan-po-3bpm-002',
+      docCode: 'PMMS-PO-2026-3BPM-002',
+      cycleId: DEFAULT_CYCLE_ID,
+      kind: 'operacional',
+      unitId: '3BPM',
+      title: 'Plano Operacional do 3º BPM (Dourados) — Patrulhamento Focal OE 1',
+      status: 'aguardando_homologacao',
+      assignments: [
+        {
+          id: 'asg-3bpm-1',
+          objectiveId: 'OE-01',
+          ieCode: 'OE1.IE1',
+          indicatorId: 'IND-01.1',
+          executorUnitId: '3BPM',
+          executorName: 'Maj QOPM Subcomandante 3º BPM',
+          assignedAt: '2026-02-04T13:00:00.000Z',
+        },
+      ],
+      createdBy: 'Ten-Cel QOPM Comandante do 3º BPM',
+      createdAt: '2026-02-04T13:00:00.000Z',
+      submittedAt: '2026-02-05T10:20:00.000Z',
+    },
+  ];
+
+  const actionPlans: ActionPlan5W2H[] = [
+    {
+      id: 'pa-1bpm-001',
+      docCode: 'PMMS-5W2H-2026-1BPM-001',
+      cycleId: DEFAULT_CYCLE_ID,
+      planId: 'plan-po-1bpm-001',
+      objectiveId: 'OE-01',
+      ieCode: 'OE1.IE1',
+      indicatorId: 'IND-01.1',
+      unitId: '1BPM-P3',
+      ownerUnitId: 'CPM',
+      what: 'Reestruturar malha de setores de radiopatrulha com base em manchas criminais (hotspots) e ampliar rondas comunitárias na área central.',
+      why: 'OE1.IE1: Reestruturar o policiamento de radiopatrulha nas cidades e o policiamento comunitário (vinculado ao OE 1).',
+      where: 'Área de atuação do 1º BPM — Região Central e bairros prioritários de Campo Grande/MS.',
+      whenStart: '2026-02-01',
+      whenEnd: '2026-12-15',
+      who: 'Cap QOPM Chefe da P3 (1º BPM)',
+      how: 'Mapeamento georreferenciado semanal com a PM-2, redistribuição de guarnições por faixa horária crítica, publicação de Diretriz Operacional em BCG e auditoria mensal de cartões-programa.',
+      howMuch: 'Recursos orgânicos do 1º BPM (viaturas e efetivo existente; custo adicional R$ 0,00).',
+      status: 'em_execucao',
+      createdBy: 'Cap QOPM Chefe da P3 (1º BPM)',
+      createdAt: '2026-02-01T09:00:00.000Z',
+      approvedByGestor: 'Cel QOPM Comandante do CPM',
+      approvedAtGestor: '2026-02-03T14:20:00.000Z',
+      gestorNotes: 'Plano 5W2H aprovado na etapa Ida — aderente à meta de redução de CVLI.',
+      phases: [
+        {
+          id: 'ph-1bpm-1',
+          order: 1,
+          title: 'Fase 1 — Diagnóstico Georreferenciado e Redesenho de Setores',
+          dueDate: '2026-03-31',
+          weightPercent: 25,
+          expectedDeliverable: 'Relatório técnico de manchas criminais e mapa de novos setores aprovado.',
+          status: 'homologada',
+        },
+        {
+          id: 'ph-1bpm-2',
+          order: 2,
+          title: 'Fase 2 — Publicação de Diretriz Operacional e Cartões-Programa',
+          dueDate: '2026-06-30',
+          weightPercent: 25,
+          expectedDeliverable: 'Diretriz Operacional publicada em BCG e 100% das guarnições instruídas.',
+          status: 'homologada',
+        },
+        {
+          id: 'ph-1bpm-3',
+          order: 3,
+          title: 'Fase 3 — Operação Assistida e Rodadas de Polícia Comunitária',
+          dueDate: '2026-09-30',
+          weightPercent: 25,
+          expectedDeliverable: 'Relatório estatístico consolidado de 3º Trimestre + atas de reuniões comunitárias.',
+          status: 'em_validacao_n1',
+        },
+        {
+          id: 'ph-1bpm-4',
+          order: 4,
+          title: 'Fase 4 — Consolidação Anual e Avaliação de Impacto no Ciclo 1',
+          dueDate: '2026-12-15',
+          weightPercent: 25,
+          expectedDeliverable: 'Relatório final do Ciclo 1 comprovando redução sustentada da taxa de CVLI.',
+          status: 'pendente',
+        },
+      ],
+    },
+    {
+      id: 'pa-apm-002',
+      docCode: 'PMMS-5W2H-2026-APM-002',
+      cycleId: DEFAULT_CYCLE_ID,
+      planId: 'plan-ps-deip-002',
+      objectiveId: 'OE-14',
+      ieCode: 'OE14.IE1',
+      indicatorId: 'IND-14.1',
+      unitId: 'APM-DE',
+      ownerUnitId: 'DEIP',
+      what: 'Implantar o Programa Modular de Nivelamento e Desenvolvimento de Competências nas OPMs da Capital e Interior.',
+      why: 'OE14.IE1: Capacitar continuadamente policiais para os tipos de Policiamento Ostensivo (vinculado ao OE 14).',
+      where: 'APM/CEFAP e polos regionais de ensino nos CPAs 1 a 4.',
+      whenStart: '2026-02-10',
+      whenEnd: '2026-11-30',
+      who: 'Cap QOPM Chefe Div. Ensino (APM)',
+      how: 'Publicação de matriz curricular padronizada, formação de multiplicadores por CPA, aplicação presencial/EAD e emissão de certificação institucional.',
+      howMuch: 'R$ 45.000,00 (dotação ordinária DEIP/APM para material didático e diárias de instrutores).',
+      status: 'em_execucao',
+      createdBy: 'Cap QOPM Chefe Div. Ensino (APM)',
+      createdAt: '2026-02-10T10:30:00.000Z',
+      approvedByGestor: 'Cel QOPM Diretor da DEIP',
+      approvedAtGestor: '2026-02-12T16:00:00.000Z',
+      gestorNotes: 'Aprovado para execução imediata em alinhamento com a meta IND 14.1.',
+      phases: [
+        {
+          id: 'ph-apm-1',
+          order: 1,
+          title: 'Fase 1 — Aprovação da Matriz Curricular e Plano Pedagógico',
+          dueDate: '2026-04-15',
+          weightPercent: 25,
+          expectedDeliverable: 'Portaria DEIP publicada em BCG instituindo a matriz de nivelamento.',
+          status: 'homologada',
+        },
+        {
+          id: 'ph-apm-2',
+          order: 2,
+          title: 'Fase 2 — Certificação da 1ª Turma de Multiplicadores (Capital e Interior)',
+          dueDate: '2026-07-30',
+          weightPercent: 25,
+          expectedDeliverable: 'Certificados emitidos e relação nominal publicada em BCG (31% das unidades atendidas).',
+          status: 'em_homologacao_n2',
+        },
+        {
+          id: 'ph-apm-3',
+          order: 3,
+          title: 'Fase 3 — Expansão do Nivelamento para Unidades dos CPAs 1 a 4',
+          dueDate: '2026-10-15',
+          weightPercent: 25,
+          expectedDeliverable: 'Termos de conclusão de turmas regionais e lista de presença certificada.',
+          status: 'pendente',
+        },
+        {
+          id: 'ph-apm-4',
+          order: 4,
+          title: 'Fase 4 — Avaliação de Retenção e Encerramento do Ciclo 1',
+          dueDate: '2026-11-30',
+          weightPercent: 25,
+          expectedDeliverable: 'Relatório pedagógico final comprovando ≥ 50% das unidades com plano implementado.',
+          status: 'pendente',
+        },
+      ],
+    },
+    {
+      id: 'pa-9bpm-003',
+      docCode: 'PMMS-5W2H-2026-9BPM-003',
+      cycleId: DEFAULT_CYCLE_ID,
+      planId: 'plan-ps-cpm-001',
+      objectiveId: 'OE-01',
+      ieCode: 'OE1.IE12',
+      indicatorId: 'IND-01.2',
+      unitId: '9BPM-P3',
+      ownerUnitId: 'CPM',
+      what: 'Ampliar cobertura de visitas fiscalizatórias do PROMUSE e resposta integrada a ocorrências de violência doméstica.',
+      why: 'OE1.IE12: Aumentar a capacidade de enfrentamento à violência contra as mulheres e grupos vulneráveis.',
+      where: 'Região Norte/Leste de Campo Grande (área do 9º BPM).',
+      whenStart: '2026-03-01',
+      whenEnd: '2026-12-10',
+      who: 'Cap QOPM Chefe da P3 (9º BPM)',
+      how: 'Protocolo conjunto com a Casa da Mulher Brasileira, guarnição dedicada PROMUSE e monitoramento semanal de medidas protetivas.',
+      howMuch: 'Recursos orgânicos do 9º BPM.',
+      status: 'aguardando_validacao_gestor',
+      createdBy: 'Cap QOPM Chefe da P3 (9º BPM)',
+      createdAt: '2026-03-01T08:45:00.000Z',
+      phases: [
+        {
+          id: 'ph-9bpm-1',
+          order: 1,
+          title: 'Fase 1 — Levantamento de Medidas Protetivas Ativas',
+          dueDate: '2026-05-30',
+          weightPercent: 50,
+          expectedDeliverable: 'Mapa de risco e escala dedicada PROMUSE publicada.',
+          status: 'pendente',
+        },
+        {
+          id: 'ph-9bpm-2',
+          order: 2,
+          title: 'Fase 2 — Execução do Ciclo de Visitas e Balanço Anual',
+          dueDate: '2026-12-10',
+          weightPercent: 50,
+          expectedDeliverable: 'Relatório estatístico de redução de feminicídio e reincidência.',
+          status: 'pendente',
+        },
+      ],
+    },
+  ];
+
+  const evidenceReports: EvidenceReport[] = [
+    {
+      id: 'ev-1bpm-001',
+      docCode: 'PMMS-RE-2026-001',
+      cycleId: DEFAULT_CYCLE_ID,
+      actionPlanId: 'pa-1bpm-001',
+      objectiveId: 'OE-01',
+      ieCode: 'OE1.IE1',
+      indicatorId: 'IND-01.1',
+      phaseId: 'ph-1bpm-1',
+      unitId: '1BPM-P3',
+      ownerUnitId: 'CPM',
+      period: '2026-Q1',
+      executionSummary:
+        'Concluído o mapeamento georreferenciado de manchas criminais dos últimos 24 meses em parceria com a PM-2, definindo 8 novos setores prioritários de radiopatrulha.',
+      successFactors:
+        'Integração rápida entre a P3 do 1º BPM e analistas criminais da PM-2 permitiu priorizar janelas críticas de quinta a domingo.',
+      difficultiesGargalos:
+        'Necessidade de padronização manual de endereços antigos nos registros de boletins para georreferenciamento.',
+      institutionalLearning:
+        'Adotar validação automática de coordenadas no despacho reduz em 40% o tempo de atualização mensal dos setores.',
+      materialType: 'Relatório Estatístico',
+      materialReference: 'Nota Técnica nº 014/P3-1ºBPM/2026 (Protocolo e-MS 31/004120/2026)',
+      status: 'homologado',
+      submittedBy: 'Cap QOPM Chefe da P3 (1º BPM)',
+      submittedAt: '2026-03-28T16:00:00.000Z',
+      validatedN1By: 'Cel QOPM Comandante do CPM',
+      validatedN1At: '2026-03-30T11:20:00.000Z',
+      validatedN1Notes: 'Entrega material conferida e coerente com o Plano Setorial do CPM.',
+      homologatedN2By: 'TC QOPM Kirly Douglas (DPE)',
+      homologatedN2At: '2026-04-02T15:10:00.000Z',
+      homologatedN2Notes: 'Homologada Fase 1 (25%) — lastro documental completo.',
+      pm2AuditOpinion:
+        'Lastro documental verificado pela PM-2: base estatística consistente com os registros do 1º Trimestre.',
+      pm2AuditedBy: 'TC QOPM José Roberto (PM-2)',
+      pm2AuditedAt: '2026-04-03T09:30:00.000Z',
+      validationTrail: [
+        {
+          step: 'submissao',
+          actorName: 'Cap QOPM Chefe da P3 (1º BPM)',
+          actorRole: 'executor',
+          unitName: '1º BPM / P3',
+          timestamp: '2026-03-28T16:00:00.000Z',
+          notes: 'Submissão da evidência da Fase 1.',
+        },
+        {
+          step: 'validacao_n1',
+          actorName: 'Cel QOPM Comandante do CPM',
+          actorRole: 'gestor_tatico',
+          unitName: 'CPM',
+          timestamp: '2026-03-30T11:20:00.000Z',
+          notes: 'Entrega material conferida e coerente com o Plano Setorial do CPM.',
+        },
+        {
+          step: 'homologacao_n2',
+          actorName: 'TC QOPM Kirly Douglas (DPE)',
+          actorRole: 'dpe_admin',
+          unitName: 'DPE',
+          timestamp: '2026-04-02T15:10:00.000Z',
+          notes: 'Homologada Fase 1 (25%) — lastro documental completo.',
+        },
+        {
+          step: 'parecer_pm2',
+          actorName: 'TC QOPM José Roberto (PM-2)',
+          actorRole: 'pm2_auditor',
+          unitName: 'PM-2',
+          timestamp: '2026-04-03T09:30:00.000Z',
+          notes: 'Lastro documental verificado pela PM-2: base estatística consistente.',
+        },
+      ],
+    },
+    {
+      id: 'ev-1bpm-002',
+      docCode: 'PMMS-RE-2026-002',
+      cycleId: DEFAULT_CYCLE_ID,
+      actionPlanId: 'pa-1bpm-001',
+      objectiveId: 'OE-01',
+      ieCode: 'OE1.IE1',
+      indicatorId: 'IND-01.1',
+      phaseId: 'ph-1bpm-2',
+      unitId: '1BPM-P3',
+      ownerUnitId: 'CPM',
+      period: '2026-Q2',
+      executionSummary:
+        'Publicada a Diretriz Operacional de Radiopatrulha Inteligente do 1º BPM em Boletim Geral e concluído o briefing operacional com 100% dos comandantes de guarnição.',
+      successFactors:
+        'Engajamento direto dos oficiais de dia na fiscalização dos novos cartões-programa.',
+      difficultiesGargalos:
+        'Conciliação de escalas extraordinárias durante eventos de grande porte na capital.',
+      institutionalLearning:
+        'Cartões-programa digitais com revisão quinzenal aumentam aderência da tropa.',
+      materialType: 'BCG',
+      materialReference: 'BCG Nº 118, de 26/06/2026 — Páginas 12 a 15 (Diretriz Op. 004/1ºBPM)',
+      status: 'homologado',
+      submittedBy: 'Cap QOPM Chefe da P3 (1º BPM)',
+      submittedAt: '2026-06-29T14:00:00.000Z',
+      validatedN1By: 'Cel QOPM Comandante do CPM',
+      validatedN1At: '2026-07-01T10:15:00.000Z',
+      validatedN1Notes: 'Publicação oficial em BCG confirmada.',
+      homologatedN2By: 'Maj QOPM Wardivan Araújo (DPE)',
+      homologatedN2At: '2026-07-03T16:40:00.000Z',
+      homologatedN2Notes: 'Homologada Fase 2 (totalizando 50% do 5W2H).',
+      validationTrail: [
+        {
+          step: 'submissao',
+          actorName: 'Cap QOPM Chefe da P3 (1º BPM)',
+          actorRole: 'executor',
+          unitName: '1º BPM / P3',
+          timestamp: '2026-06-29T14:00:00.000Z',
+        },
+        {
+          step: 'validacao_n1',
+          actorName: 'Cel QOPM Comandante do CPM',
+          actorRole: 'gestor_tatico',
+          unitName: 'CPM',
+          timestamp: '2026-07-01T10:15:00.000Z',
+          notes: 'Publicação oficial em BCG confirmada.',
+        },
+        {
+          step: 'homologacao_n2',
+          actorName: 'Maj QOPM Wardivan Araújo (DPE)',
+          actorRole: 'dpe_admin',
+          unitName: 'DPE',
+          timestamp: '2026-07-03T16:40:00.000Z',
+          notes: 'Homologada Fase 2 (totalizando 50% do 5W2H).',
+        },
+      ],
+    },
+    {
+      id: 'ev-1bpm-003',
+      docCode: 'PMMS-RE-2026-003',
+      cycleId: DEFAULT_CYCLE_ID,
+      actionPlanId: 'pa-1bpm-001',
+      objectiveId: 'OE-01',
+      ieCode: 'OE1.IE1',
+      indicatorId: 'IND-01.1',
+      phaseId: 'ph-1bpm-3',
+      unitId: '1BPM-P3',
+      ownerUnitId: 'CPM',
+      period: '2026-Q3',
+      executionSummary:
+        'Realizadas 14 rodadas de policiamento comunitário com Conselhos Locais de Segurança e consolidada redução da taxa estadual de CVLI para 15,9/100 mil hab. no 3º Trimestre.',
+      successFactors:
+        'Presença regular de comandantes de companhia nas reuniões comunitárias gerou denúncias qualificadas.',
+      difficultiesGargalos:
+        'Manutenção preventiva de 2 viaturas em agosto exigiu remanejamento temporário de setor.',
+      institutionalLearning:
+        'Manter reserva técnica de viaturas nos finais de semana preserva cobertura contínua nos hotspots.',
+      materialType: 'Relatório Estatístico',
+      materialReference: 'Relatório Consolidado Q3/2026 — Atas CONSEG Centro nº 08 a 14/2026',
+      numericValue: 15.9,
+      status: 'em_validacao_n1',
+      submittedBy: 'Cap QOPM Chefe da P3 (1º BPM)',
+      submittedAt: nowIso,
+      validationTrail: [
+        {
+          step: 'submissao',
+          actorName: 'Cap QOPM Chefe da P3 (1º BPM)',
+          actorRole: 'executor',
+          unitName: '1º BPM / P3',
+          timestamp: nowIso,
+          notes: 'Aguardando conferência material do Gestor do OE (CPM — Nível 1).',
+        },
+      ],
+    },
+    {
+      id: 'ev-apm-004',
+      docCode: 'PMMS-RE-2026-004',
+      cycleId: DEFAULT_CYCLE_ID,
+      actionPlanId: 'pa-apm-002',
+      objectiveId: 'OE-14',
+      ieCode: 'OE14.IE1',
+      indicatorId: 'IND-14.1',
+      phaseId: 'ph-apm-2',
+      unitId: 'APM-DE',
+      ownerUnitId: 'DEIP',
+      period: '2026-Q3',
+      executionSummary:
+        'Concluída a certificação de 112 instrutores multiplicadores cobrindo 19 das 60 unidades (31,7%) com Plano de Desenvolvimento de Competências ativo.',
+      successFactors:
+        'Formato híbrido (EAD + oficinas práticas presenciais na APM) reduziu custos de deslocamento.',
+      difficultiesGargalos:
+        'Conectividade limitada em destacamentos do interior durante módulos síncronos.',
+      institutionalLearning:
+        'Disponibilizar módulos assíncronos gravados amplia a participação das OPMs do interior.',
+      materialType: 'Certificado / Capacitação',
+      materialReference: 'BCG Nº 182/2026 — Ata de Conclusão e Certificados Turma I/2026',
+      numericValue: 31.7,
+      numericNumerator: 19,
+      numericDenominator: 60,
+      status: 'em_homologacao_n2',
+      submittedBy: 'Cap QOPM Chefe Div. Ensino (APM)',
+      submittedAt: '2026-09-25T15:00:00.000Z',
+      validatedN1By: 'Cel QOPM Diretor da DEIP',
+      validatedN1At: '2026-09-28T11:10:00.000Z',
+      validatedN1Notes:
+        'Certificação e publicação em BCG conferidas em 1º Nível; encaminhado à DPE para homologação final.',
+      validationTrail: [
+        {
+          step: 'submissao',
+          actorName: 'Cap QOPM Chefe Div. Ensino (APM)',
+          actorRole: 'executor',
+          unitName: 'APM / Div. Ensino',
+          timestamp: '2026-09-25T15:00:00.000Z',
+        },
+        {
+          step: 'validacao_n1',
+          actorName: 'Cel QOPM Diretor da DEIP',
+          actorRole: 'gestor_tatico',
+          unitName: 'DEIP',
+          timestamp: '2026-09-28T11:10:00.000Z',
+          notes:
+            'Certificação e publicação em BCG conferidas em 1º Nível; encaminhado à DPE para homologação final.',
+        },
+      ],
+    },
+  ];
+
+  return { tacticalPlans, actionPlans, evidenceReports };
 }
 
 /**
@@ -494,11 +1106,14 @@ export function createDemoStoreState(): StrategicStoreState {
     }
   }
 
+  const workflowSeed = createDemoWorkflowSeed(nowIso);
+
   return {
     schemaVersion: STORE_SCHEMA_VERSION,
     isDemoData: true,
     updatedAt: nowIso,
     activeCycleId: DEFAULT_CYCLE_ID,
+    activeUserId: DEFAULT_USER_ID,
     cycles: DEFAULT_CYCLES.map((c) => ({ ...c })),
     cycleConfigs: {
       'DDE-2026-2027': configs,
@@ -506,5 +1121,13 @@ export function createDemoStoreState(): StrategicStoreState {
     },
     configs,
     measurements,
+    strategicMap: {
+      title: 'Mapa Estratégico Institucional — PMMS (PEI / DDE)',
+    },
+    objectiveGovernance: createDefaultObjectiveGovernance(),
+    initiativeConfigs: createDefaultInitiativeConfigs(),
+    tacticalPlans: workflowSeed.tacticalPlans,
+    actionPlans: workflowSeed.actionPlans,
+    evidenceReports: workflowSeed.evidenceReports,
   };
 }

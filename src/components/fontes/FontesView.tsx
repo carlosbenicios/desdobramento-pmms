@@ -31,6 +31,7 @@ import {
   TOTAL_INITIATIVES_COUNT,
 } from '@/lib/domain/portaria-002-2025';
 import type { CycleStatus, MeasurementFrequency } from '@/lib/domain/types';
+import { PeiCatalogGovernancePanel } from './PeiCatalogGovernancePanel';
 
 const PORTARIA_PDF_URL = '/docs/portaria-002-gabcmtg-2025.pdf';
 
@@ -419,6 +420,9 @@ export function FontesView() {
           </div>
         ) : null}
       </section>
+
+      {/* Docs 2 & 3 — Titularidade OE, Pesos das IEs, Árvore de Unidades e Fichas Técnicas PDCL */}
+      <PeiCatalogGovernancePanel />
 
       {/* Multi-Cycle Strategic Management (Art. 1º, Parágrafo Único) */}
       <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs">
