@@ -465,8 +465,8 @@ export function TacticalPlansPanel({
         docCode: plan.docCode,
         docTypeLabel:
           plan.kind === 'setorial'
-            ? 'DOCUMENTO 4 — PLANO SETORIAL (DIRETORIA / COMANDO)'
-            : 'DOCUMENTO 5 — PLANO OPERACIONAL (UNIDADE OPERACIONAL — OPM)',
+            ? 'PLANO SETORIAL (DIRETORIA / COMANDO)'
+            : 'PLANO OPERACIONAL (UNIDADE OPERACIONAL — OPM)',
         title: plan.title,
         unitHeader: unit?.headerTitle || activeUserUnit.headerTitle,
         cycleName: activeCycle.name,
@@ -604,7 +604,7 @@ export function TacticalPlansPanel({
           <Lock className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" />
           <div>
             <p className="font-bold">
-              Docs 4 e 5 — Desdobramento em Cascata (PEI → Plano Setorial → Plano Operacional)
+              Desdobramento em Cascata (PEI → Plano Setorial → Plano Operacional)
             </p>
             <p className="mt-0.5 text-[11px] text-sky-900/90">
               Cada <strong>Plano Setorial</strong> possui indicadores próprios e ações
@@ -645,11 +645,11 @@ export function TacticalPlansPanel({
               },
               {
                 id: 'setorial' as const,
-                label: `Doc 4: Setoriais (${sectoralPlans.length})`,
+                label: `Setoriais (${sectoralPlans.length})`,
               },
               {
                 id: 'operacional' as const,
-                label: `Doc 5: Operacionais (${
+                label: `Operacionais (${
                   cycleTacticalPlans.length - sectoralPlans.length
                 })`,
               },
@@ -684,8 +684,8 @@ export function TacticalPlansPanel({
             <h3 className="text-sm font-bold text-[#0B1F3A]">
               Elaborar Novo{' '}
               {kind === 'setorial'
-                ? 'Plano Setorial (Doc 4 — Ligado às IEs do PEI)'
-                : 'Plano Operacional (Doc 5 — Ligado às Ações Setoriais)'}
+                ? 'Plano Setorial (Ligado às IEs do PEI)'
+                : 'Plano Operacional (Ligado às Ações Setoriais)'}
             </h3>
             <span className="text-[11px] font-semibold text-slate-500">
               Cabeçalho automático: {getOrgUnit(unitId)?.headerTitle}
@@ -695,7 +695,7 @@ export function TacticalPlansPanel({
           <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
             <div className="md:col-span-3">
               <label className="block text-[11px] font-bold text-slate-600">
-                Tipo de Documento
+                Tipo de Plano
               </label>
               <select
                 value={kind}
@@ -712,10 +712,10 @@ export function TacticalPlansPanel({
                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900"
               >
                 <option value="setorial">
-                  Doc 4 — Plano Setorial (Diretoria / CP)
+                  Plano Setorial (Diretoria / CP)
                 </option>
                 <option value="operacional">
-                  Doc 5 — Plano Operacional (OPM)
+                  Plano Operacional (OPM)
                 </option>
               </select>
             </div>
@@ -1293,8 +1293,8 @@ export function TacticalPlansPanel({
                         }`}
                       >
                         {plan.kind === 'setorial'
-                          ? 'DOC 4 • PLANO SETORIAL'
-                          : 'DOC 5 • PLANO OPERACIONAL'}
+                          ? 'PLANO SETORIAL'
+                          : 'PLANO OPERACIONAL'}
                       </span>
                       <span className="font-mono text-[11px] font-bold text-slate-600">
                         {plan.docCode}

@@ -116,8 +116,8 @@ export function RelatoriosView() {
       if (docNum === 1) {
         await downloadOfficialPdf({
           docKind: 'mapa_estrategico',
-          docCode: `PMMS-DOC1-MAPA-${activeCycle.id}`,
-          docTypeLabel: 'DOCUMENTO 1 — MAPA ESTRATÉGICO INSTITUCIONAL',
+          docCode: `PMMS-MAPA-${activeCycle.id}`,
+          docTypeLabel: 'MAPA ESTRATÉGICO INSTITUCIONAL',
           title: `Mapa Estratégico Consolidado — ${activeCycle.name}`,
           unitHeader: activeUserUnit.headerTitle,
           cycleName: activeCycle.name,
@@ -150,13 +150,13 @@ export function RelatoriosView() {
               },
             },
           ],
-          filename: `PMMS_Doc1_Mapa_Estrategico_${activeCycle.id}.pdf`,
+          filename: `PMMS_Mapa_Estrategico_${activeCycle.id}.pdf`,
         });
       } else if (docNum === 2) {
         await downloadOfficialPdf({
           docKind: 'ficha_tecnica',
-          docCode: `PMMS-DOC2-PEI-${activeCycle.id}`,
-          docTypeLabel: 'DOCUMENTO 2 — CADASTRO ESTRUTURAL DO PEI (OEs, IEs E PESOS)',
+          docCode: `PMMS-PEI-${activeCycle.id}`,
+          docTypeLabel: 'CADASTRO ESTRUTURAL DO PEI (OEs, IEs E PESOS)',
           title: `Carteira Oficial de 18 OEs e ${TOTAL_INITIATIVES_COUNT} IEs (${TOTAL_DDE_2026_INITIATIVES_COUNT} no DDE 2026–2027) — ${activeCycle.name}`,
           unitHeader: activeUserUnit.headerTitle,
           cycleName: activeCycle.name,
@@ -188,13 +188,13 @@ export function RelatoriosView() {
               },
             },
           ],
-          filename: `PMMS_Doc2_Cadastro_PEI_${activeCycle.id}.pdf`,
+          filename: `PMMS_Cadastro_PEI_${activeCycle.id}.pdf`,
         });
       } else if (docNum === 3) {
         await downloadOfficialPdf({
           docKind: 'ficha_tecnica',
-          docCode: `PMMS-DOC3-FICHAS-${activeCycle.id}`,
-          docTypeLabel: 'DOCUMENTO 3 — CADERNO DE FICHAS TÉCNICAS PDCL (35 INDICADORES)',
+          docCode: `PMMS-FICHAS-${activeCycle.id}`,
+          docTypeLabel: 'CADERNO DE FICHAS TÉCNICAS PDCL (35 INDICADORES)',
           title: `Fichas Técnicas Padronizadas dos 35 Indicadores — ${activeCycle.name}`,
           unitHeader: activeUserUnit.headerTitle,
           cycleName: activeCycle.name,
@@ -225,18 +225,18 @@ export function RelatoriosView() {
               },
             },
           ],
-          filename: `PMMS_Doc3_Fichas_Tecnicas_PDCL_${activeCycle.id}.pdf`,
+          filename: `PMMS_Fichas_Tecnicas_PDCL_${activeCycle.id}.pdf`,
         });
       } else if (docNum === 4 || docNum === 5) {
         const targetKind = docNum === 4 ? 'setorial' : 'operacional';
         const plans = cycleTacticalPlans.filter((p) => p.kind === targetKind);
         await downloadOfficialPdf({
           docKind: docNum === 4 ? 'plano_setorial' : 'plano_operacional',
-          docCode: `PMMS-DOC${docNum}-CONSOLIDADO-${activeCycle.id}`,
+          docCode: `PMMS-PLANOS-${targetKind.toUpperCase()}-${activeCycle.id}`,
           docTypeLabel:
             docNum === 4
-              ? 'DOCUMENTO 4 — CONSOLIDADO DE PLANOS SETORIAIS'
-              : 'DOCUMENTO 5 — CONSOLIDADO DE PLANOS OPERACIONAIS',
+              ? 'CONSOLIDADO DE PLANOS SETORIAIS'
+              : 'CONSOLIDADO DE PLANOS OPERACIONAIS',
           title: `${
             docNum === 4 ? 'Planos Setoriais' : 'Planos Operacionais'
           } — ${activeCycle.name}`,
@@ -265,13 +265,13 @@ export function RelatoriosView() {
               },
             },
           ],
-          filename: `PMMS_Doc${docNum}_Planos_${targetKind}_${activeCycle.id}.pdf`,
+          filename: `PMMS_Planos_${targetKind}_${activeCycle.id}.pdf`,
         });
       } else if (docNum === 6) {
         await downloadOfficialPdf({
           docKind: 'plano_acao_5w2h',
-          docCode: `PMMS-DOC6-EXEC-${activeCycle.id}`,
-          docTypeLabel: 'DOCUMENTO 6 — CONSOLIDADO DE EXECUÇÃO (5W2H FASEADO E OKR)',
+          docCode: `PMMS-EXEC-${activeCycle.id}`,
+          docTypeLabel: 'CONSOLIDADO DE EXECUÇÃO (5W2H FASEADO E OKR)',
           title: `Carteira de Planos de Ação 5W2H e OKRs — ${activeCycle.name}`,
           unitHeader: activeUserUnit.headerTitle,
           cycleName: activeCycle.name,
@@ -304,13 +304,13 @@ export function RelatoriosView() {
               },
             },
           ],
-          filename: `PMMS_Doc6_Planos_5W2H_OKR_${activeCycle.id}.pdf`,
+          filename: `PMMS_Planos_5W2H_OKR_${activeCycle.id}.pdf`,
         });
       } else {
         await downloadOfficialPdf({
           docKind: 'relatorio_evidencias',
-          docCode: `PMMS-DOC7-EVIDENCIAS-${activeCycle.id}`,
-          docTypeLabel: 'DOCUMENTO 7 — CONSOLIDADO DE RELATÓRIOS DE EVIDÊNCIAS',
+          docCode: `PMMS-EVIDENCIAS-${activeCycle.id}`,
+          docTypeLabel: 'CONSOLIDADO DE RELATÓRIOS DE EVIDÊNCIAS',
           title: `Acervo de Evidências Materiais e Dupla Validação — ${activeCycle.name}`,
           unitHeader: activeUserUnit.headerTitle,
           cycleName: activeCycle.name,
@@ -337,7 +337,7 @@ export function RelatoriosView() {
               },
             },
           ],
-          filename: `PMMS_Doc7_Relatorios_Evidencias_${activeCycle.id}.pdf`,
+          filename: `PMMS_Relatorios_Evidencias_${activeCycle.id}.pdf`,
         });
       }
     } finally {
@@ -357,43 +357,50 @@ export function RelatoriosView() {
   const sevenDocs = [
     {
       num: 1 as const,
-      title: 'Doc 1 — Mapa Estratégico',
+      tag: 'ESTRATÉGICO',
+      title: 'Mapa Estratégico',
       desc: 'Visão consolidada BSC dos 18 OEs e unidades titulares.',
       count: `${objectiveEvaluations.length} OEs`,
     },
     {
       num: 2 as const,
-      title: 'Doc 2 — Cadastro PEI (OEs + IEs)',
+      tag: 'PEI',
+      title: 'Cadastro PEI (OEs + IEs)',
       desc: `Carteira oficial com titularidade e pesos % das ${TOTAL_INITIATIVES_COUNT} IEs (${TOTAL_DDE_2026_INITIATIVES_COUNT} DDE).`,
       count: `18 OEs / ${TOTAL_INITIATIVES_COUNT} IEs`,
     },
     {
       num: 3 as const,
-      title: 'Doc 3 — Fichas Técnicas PDCL',
+      tag: 'PDCL',
+      title: 'Fichas Técnicas PDCL',
       desc: '35 fichas com categoria PDCL, Regra A/B e metas.',
       count: '35 Fichas',
     },
     {
       num: 4 as const,
-      title: 'Doc 4 — Planos Setoriais',
+      tag: 'SETORIAL',
+      title: 'Planos Setoriais',
       desc: 'Planos das Diretorias e Comandos de Policiamento.',
       count: `${cycleTacticalPlans.filter((p) => p.kind === 'setorial').length} planos`,
     },
     {
       num: 5 as const,
-      title: 'Doc 5 — Planos Operacionais',
+      tag: 'OPERACIONAL',
+      title: 'Planos Operacionais',
       desc: 'Planos das Unidades Operacionais (OPMs).',
       count: `${cycleTacticalPlans.filter((p) => p.kind === 'operacional').length} planos`,
     },
     {
       num: 6 as const,
-      title: 'Doc 6 — Execução 5W2H / OKR',
+      tag: 'EXECUÇÃO',
+      title: 'Execução 5W2H / OKR',
       desc: 'Planos faseados 5W2H (Regra A) e OKRs com Key Results.',
       count: `${cycleActionPlans.length} execuções`,
     },
     {
       num: 7 as const,
-      title: 'Doc 7 — Relatórios de Evidências',
+      tag: 'EVIDÊNCIAS',
+      title: 'Relatórios de Evidências',
       desc: 'Lastro material BCG/DOE e trilha de dupla validação.',
       count: `${cycleEvidenceReports.length} relatórios`,
     },
@@ -421,7 +428,7 @@ export function RelatoriosView() {
           </h1>
           <p className="mt-1 text-xs text-slate-600 sm:text-sm">
             Emita relatórios comparativos por cadência organizacional e a versão
-            PDF dos 7 documentos estruturados do SisGEGov/PMMS.
+            PDF dos instrumentos estratégicos do SisGEGov/PMMS.
           </p>
         </div>
 
@@ -434,12 +441,12 @@ export function RelatoriosView() {
         </Link>
       </header>
 
-      {/* BLOCO A — 7 DOCUMENTOS ESTRUTURADOS EM VERSÃO PDF */}
+      {/* BLOCO A — INSTRUMENTOS EM VERSÃO PDF */}
       <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-4">
         <div className="flex items-center gap-2">
           <FileText className="h-4 w-4 text-[#C89B3C]" />
           <h2 className="text-base font-bold text-slate-900">
-            Versão PDF — Os 7 Documentos Estruturados
+            Versão PDF — Documentos Estruturados
           </h2>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -451,7 +458,7 @@ export function RelatoriosView() {
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="rounded bg-[#0B1F3A] px-2 py-0.5 text-[10px] font-extrabold text-[#D9B052]">
-                    DOC {doc.num}
+                    {doc.tag}
                   </span>
                   <span className="tabular-nums text-[11px] font-bold text-slate-500">
                     {doc.count}

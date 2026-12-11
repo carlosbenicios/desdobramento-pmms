@@ -150,7 +150,7 @@ export function StrategicMapSection({
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1 rounded-md bg-[#C89B3C] px-2 py-0.5 text-[10px] font-extrabold text-[#071426]">
                 <MapIcon className="h-3 w-3" />
-                DOC 1 — MAPA ESTRATÉGICO
+                MAPA ESTRATÉGICO
               </span>
               <span className="text-[11px] text-slate-300">
                 Clique em qualquer OE para abrir o Drill-Down em 5 Níveis

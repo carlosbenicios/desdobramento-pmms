@@ -168,7 +168,7 @@ export function EvidenceReportsPanel({
       await downloadOfficialPdf({
         docKind: 'relatorio_evidencias',
         docCode: ev.docCode,
-        docTypeLabel: 'DOCUMENTO 7 — RELATÓRIO DE EVIDÊNCIAS MATERIAIS',
+        docTypeLabel: 'RELATÓRIO DE EVIDÊNCIAS MATERIAIS',
         title: `Evidência ${ev.ieCode} (${ev.period}) — ${ev.materialType}`,
         unitHeader: unit?.headerTitle || activeUserUnit.headerTitle,
         cycleName: activeCycle.name,
@@ -234,7 +234,7 @@ export function EvidenceReportsPanel({
           <FileBadge2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
           <div>
             <p className="font-bold">
-              Doc 7 — Relatórios de Evidências (Regra do Entregável Materializável)
+              Relatórios de Evidências (Regra do Entregável Materializável)
             </p>
             <p className="mt-0.5 text-[11px] text-emerald-900/90">
               Toda evidência exige comprovação material real (BCG, DOE, Termo,
@@ -508,7 +508,7 @@ export function EvidenceReportsPanel({
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-md bg-[#0B1F3A] px-2 py-0.5 text-[10px] font-extrabold text-[#D9B052]">
-                      DOC 7 • EVIDÊNCIA
+                      EVIDÊNCIA
                     </span>
                     <span className="font-mono text-[11px] font-bold text-slate-600">
                       {ev.docCode}

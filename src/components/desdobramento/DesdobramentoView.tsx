@@ -94,8 +94,8 @@ export function DesdobramentoView() {
             </h1>
             <p className="mt-1 text-xs text-slate-600 sm:text-sm">
               Fluxo bidirecional completo: PEI (94 IEs) → Planos Setoriais e
-              Operacionais com indicadores próprios (Docs 4 e 5) → Execução 5W2H
-              ou OKR (Doc 6) → Evidências (Doc 7) → Validação N1/N2.
+              Operacionais com indicadores próprios → Execução 5W2H ou OKR →
+              Evidências → Validação N1/N2.
             </p>
           </div>
 
@@ -120,7 +120,7 @@ export function DesdobramentoView() {
             }`}
           >
             <FileCheck2 className="h-3.5 w-3.5" />
-            Docs 4 e 5: Planos ({cycleTacticalPlans.length})
+            Planos ({cycleTacticalPlans.length})
             {workflowStats.plansAwaitingHomologation > 0 ? (
               <span className="tabular-nums rounded-full bg-amber-400 px-1.5 py-0.2 text-[10px] font-extrabold text-[#071426]">
                 {workflowStats.plansAwaitingHomologation}
@@ -138,7 +138,7 @@ export function DesdobramentoView() {
             }`}
           >
             <ClipboardList className="h-3.5 w-3.5" />
-            Doc 6: Execução 5W2H / OKR ({cycleActionPlans.length})
+            Execução 5W2H / OKR ({cycleActionPlans.length})
             {workflowStats.actionPlansAwaitingGestor > 0 ? (
               <span className="tabular-nums rounded-full bg-amber-400 px-1.5 py-0.2 text-[10px] font-extrabold text-[#071426]">
                 {workflowStats.actionPlansAwaitingGestor}
@@ -156,7 +156,7 @@ export function DesdobramentoView() {
             }`}
           >
             <FileBadge2 className="h-3.5 w-3.5" />
-            Doc 7: Evidências ({cycleEvidenceReports.length})
+            Evidências ({cycleEvidenceReports.length})
           </button>
 
           <button

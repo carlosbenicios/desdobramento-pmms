@@ -402,8 +402,8 @@ export function ActionPlans5W2HPanel({
         docKind: 'plano_acao_5w2h',
         docCode: ap.docCode,
         docTypeLabel: isOkr
-          ? 'DOCUMENTO 6 — PLANO DE EXECUÇÃO (OKR — OBJECTIVES & KEY RESULTS)'
-          : 'DOCUMENTO 6 — PLANO DE AÇÃO (5W2H FASEADO)',
+          ? 'PLANO DE EXECUÇÃO (OKR — OBJECTIVES & KEY RESULTS)'
+          : 'PLANO DE AÇÃO (5W2H FASEADO)',
         title: `${ap.ieCode} — ${(isOkr ? ap.okrObjective || ap.what : ap.what).slice(0, 95)}`,
         unitHeader: unit?.headerTitle || activeUserUnit.headerTitle,
         cycleName: activeCycle.name,
@@ -541,7 +541,7 @@ export function ActionPlans5W2HPanel({
           <ClipboardList className="mt-0.5 h-4 w-4 shrink-0 text-indigo-700" />
           <div>
             <p className="font-bold">
-              Doc 6 — Execução Dupla: Planos de Ação 5W2H Faseados &amp; OKRs (Setorial e Operacional)
+              Execução Dupla: Planos de Ação 5W2H Faseados &amp; OKRs (Setorial e Operacional)
             </p>
             <p className="mt-0.5 text-[11px] text-indigo-900/90">
               Cada ação de um Plano Setorial ou Operacional{' '}
@@ -1223,7 +1223,7 @@ export function ActionPlans5W2HPanel({
                       ) : (
                         <ClipboardList className="h-3 w-3" />
                       )}
-                      {isOkr ? 'DOC 6 • OKR' : 'DOC 6 • 5W2H'}
+                      {isOkr ? 'OKR' : '5W2H'}
                     </span>
                     <span
                       className={`rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase ${

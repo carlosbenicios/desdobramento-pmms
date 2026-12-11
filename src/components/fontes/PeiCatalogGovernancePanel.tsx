@@ -73,7 +73,7 @@ export function PeiCatalogGovernancePanel() {
       await downloadOfficialPdf({
         docKind: 'ficha_tecnica',
         docCode: `PMMS-FT-${activeCycle.id}-${ind.id}`,
-        docTypeLabel: 'DOCUMENTO 3 — FICHA TÉCNICA DO INDICADOR (PDCL)',
+        docTypeLabel: 'FICHA TÉCNICA DO INDICADOR (PDCL)',
         title: `${ind.code} — ${ind.name}`,
         unitHeader: activeUserUnit.headerTitle,
         cycleName: activeCycle.name,
@@ -139,7 +139,7 @@ export function PeiCatalogGovernancePanel() {
             <div className="flex flex-wrap items-center gap-2">
               <Scale className="h-4 w-4 text-[#C89B3C]" />
               <h2 className="text-base font-bold text-slate-900">
-                Docs 2 e 3 — Titularidade do OE, Pesos das IEs (100%) e Fichas Técnicas PDCL
+                Titularidade do OE, Pesos das IEs (100%) e Fichas Técnicas PDCL
               </h2>
             </div>
             <p className="mt-0.5 text-xs text-slate-500">
@@ -428,7 +428,7 @@ export function PeiCatalogGovernancePanel() {
           <div>
             <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600">
               <FileSpreadsheet className="h-3.5 w-3.5 text-[#C89B3C]" />
-              Doc 3 — Fichas Técnicas dos Indicadores ({selectedOe.code})
+              Fichas Técnicas dos Indicadores ({selectedOe.code})
             </h3>
             <div className="space-y-3">
               {selectedOe.indicators.map((ind) => {

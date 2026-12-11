@@ -820,7 +820,7 @@ export function VerticalAlignmentPanel({
                                       </div>
                                     ) : (
                                       <p className="text-[11px] italic text-slate-500">
-                                        Aguardando criação de 5W2H ou OKR na aba Doc 6.
+                                        Aguardando criação de 5W2H ou OKR na aba Execução 5W2H / OKR.
                                       </p>
                                     )}
                                   </div>

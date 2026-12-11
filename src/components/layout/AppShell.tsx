@@ -47,7 +47,7 @@ const NAV_ITEMS = [
   {
     href: '/relatorios',
     label: 'Relatórios',
-    subtitle: 'Parciais e 7 Docs',
+    subtitle: 'Parciais e PDF',
     icon: FileText,
     badgeKey: 'reports' as const,
   },
@@ -129,7 +129,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (key === 'reports') {
       return (
         <span className="shrink-0 whitespace-nowrap rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-medium text-slate-300">
-          7 Docs
+          PDF
         </span>
       );
     }
