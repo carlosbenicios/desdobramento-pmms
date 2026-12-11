@@ -46,7 +46,7 @@ const NAV_ITEMS = [
   },
   {
     href: '/relatorios',
-    label: 'Relatórios & PDF',
+    label: 'Relatórios',
     subtitle: 'Parciais e 7 Docs',
     icon: FileText,
     badgeKey: 'reports' as const,
