@@ -50,13 +50,13 @@ export const ROLE_META: Record<
   },
   executor: {
     id: 'executor',
-    label: 'Executor ("Dono da IE")',
-    shortLabel: 'Executor',
-    institutionRef: 'Oficial / Responsável na Subunidade ou Seção',
-    scopeLabel: 'Local (Planos e Ações atribuídos)',
+    label: 'Executor OPM',
+    shortLabel: 'Executor OPM',
+    institutionRef: 'Oficial / Responsável na OPM',
+    scopeLabel: 'Local (Planos e Ações atribuídos à OPM)',
     badgeClass: 'border-emerald-200 bg-emerald-50 text-emerald-800',
     description:
-      'Elabora Planos de Ação 5W2H faseados, registra execução das fases e submete Relatórios de Evidências com lastro material.',
+      'Elabora Planos de Ação 5W2H ou OKR, registra execução das fases/KRs e submete Relatórios de Evidências com lastro material.',
   },
 };
 
@@ -363,20 +363,12 @@ export const SIMULATED_USERS: SimulatedUser[] = [
     unitId: 'DEIP',
   },
   {
-    id: 'usr-1bpm-p3',
-    name: 'Executor 1º BPM / P3',
-    rankAndName: 'Cap QOPM Chefe da P3 (1º BPM)',
+    id: 'usr-executor-opm',
+    name: 'Executor OPM',
+    rankAndName: 'Oficial Executor (OPM)',
     matricula: '382140021',
     role: 'executor',
-    unitId: '1BPM-P3',
-  },
-  {
-    id: 'usr-apm-de',
-    name: 'Executor APM / Div. Ensino',
-    rankAndName: 'Cap QOPM Chefe Div. Ensino (APM)',
-    matricula: '395110021',
-    role: 'executor',
-    unitId: 'APM-DE',
+    unitId: '1BPM',
   },
 ];
 

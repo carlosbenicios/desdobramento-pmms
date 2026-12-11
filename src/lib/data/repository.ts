@@ -117,9 +117,14 @@ function hydrateWithDefaults(raw: Partial<StrategicStoreState>): StrategicStoreS
       ? raw.activeCycleId
       : cycles[0].id || DEFAULT_CYCLE_ID;
 
+  const normalizedUserId =
+    raw.activeUserId === 'usr-1bpm-p3' || raw.activeUserId === 'usr-apm-de'
+      ? 'usr-executor-opm'
+      : raw.activeUserId;
+
   const activeUserId =
-    raw.activeUserId && SIMULATED_USERS.some((u) => u.id === raw.activeUserId)
-      ? raw.activeUserId
+    normalizedUserId && SIMULATED_USERS.some((u) => u.id === normalizedUserId)
+      ? normalizedUserId
       : DEFAULT_USER_ID;
 
   const cycleConfigs: Record<string, Record<string, IndicatorConfig>> = {};
