@@ -70,7 +70,7 @@ export function FontesView() {
   } = useStrategicData();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [search, setSearch] = useState('');
-  const [showPdfViewer, setShowPdfViewer] = useState(true);
+  const [showPdfViewer, setShowPdfViewer] = useState(false);
   const [downloadingXlsx, setDownloadingXlsx] = useState(false);
   const [importMessage, setImportMessage] = useState<{
     type: 'ok' | 'err';
@@ -379,12 +379,12 @@ export function FontesView() {
               {showPdfViewer ? (
                 <>
                   <ChevronUp className="h-3.5 w-3.5" />
-                  Ocultar
+                  Ocultar Portaria
                 </>
               ) : (
                 <>
                   <ChevronDown className="h-3.5 w-3.5" />
-                  Exibir PDF
+                  Exibir Portaria
                 </>
               )}
             </button>
