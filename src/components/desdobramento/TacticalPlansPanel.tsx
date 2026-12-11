@@ -712,7 +712,7 @@ export function TacticalPlansPanel({
                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900"
               >
                 <option value="setorial">
-                  Plano Setorial (Diretoria / CP)
+                  Plano Setorial (Diretoria / Comando de Área)
                 </option>
                 <option value="operacional">
                   Plano Operacional (OPM)

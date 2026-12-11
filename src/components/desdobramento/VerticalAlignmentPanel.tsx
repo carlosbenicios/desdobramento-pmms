@@ -397,7 +397,7 @@ export function VerticalAlignmentPanel({
           </div>
           <div className="rounded-xl border border-sky-400/30 bg-sky-500/15 p-3">
             <p className="text-[10px] font-extrabold uppercase tracking-wider text-sky-200">
-              Nível 2 • Planos Setoriais (Diretorias / CPs)
+              Nível 2 • Planos Setoriais (Diretorias / Comandos de Área)
             </p>
             <p className="mt-1 text-xs font-semibold text-white">
               {sectoralPlans.length} Planos • {alignmentStats.sectoralIndCount} Indicadores •{' '}

@@ -125,7 +125,7 @@ export function PeiCatalogGovernancePanel() {
     badge: string;
   }> = [
     { level: 'estrategico', title: 'Nível Estratégico', badge: 'bg-[#0B1F3A] text-[#D9B052]' },
-    { level: 'setorial', title: 'Nível Setorial / Tático (Diretorias e CPs)', badge: 'bg-sky-100 text-sky-900' },
+    { level: 'setorial', title: 'Nível Setorial / Tático (Diretorias e Comandos de Área)', badge: 'bg-sky-100 text-sky-900' },
     { level: 'operacional', title: 'Nível Operacional (OPMs)', badge: 'bg-indigo-100 text-indigo-900' },
     { level: 'subunidade', title: 'Subunidades / Seções Executoras', badge: 'bg-emerald-100 text-emerald-900' },
   ];
