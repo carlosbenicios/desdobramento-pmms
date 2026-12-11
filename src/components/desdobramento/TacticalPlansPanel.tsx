@@ -314,7 +314,6 @@ export function TacticalPlansPanel({
       const assignments = chosenParentAsgns.map((parentAsgn, idx) => {
         const cfg = getDraftConfig(parentAsgn.id);
         const execUnitId = cfg.unitId || unitId;
-        const execUnit = getOrgUnit(execUnitId);
         return {
           actionCode: `AO-${unitCode.replace(/\s+/g, '').slice(0, 6)}-${String(
             idx + 1
@@ -329,8 +328,7 @@ export function TacticalPlansPanel({
           parentAssignmentId: parentAsgn.id,
           executionMethod: cfg.executionMethod,
           executorUnitId: execUnitId,
-          executorName:
-            cfg.name.trim() || execUnit?.commanderTitle || 'Responsável Designado',
+          executorName: cfg.name.trim() || 'Executor OPM',
         };
       });
 
@@ -380,7 +378,6 @@ export function TacticalPlansPanel({
       const ieObj = selectedOe.initiatives.find((i) => i.code === ieCode);
       const cfg = getDraftConfig(ieCode);
       const execUnitId = cfg.unitId || unitId;
-      const execUnit = getOrgUnit(execUnitId);
       return {
         actionCode: `${kind === 'setorial' ? 'AS' : 'AO'}-${unitCode
           .replace(/\s+/g, '')
@@ -395,8 +392,7 @@ export function TacticalPlansPanel({
         indicatorId: ieCfg?.linkedIndicatorId ?? selectedOe.indicators[0]?.id,
         executionMethod: cfg.executionMethod,
         executorUnitId: execUnitId,
-        executorName:
-          cfg.name.trim() || execUnit?.commanderTitle || 'Responsável Designado',
+        executorName: cfg.name.trim() || 'Executor OPM',
       };
     });
 
@@ -892,7 +888,7 @@ export function TacticalPlansPanel({
                                   name: e.target.value,
                                 })
                               }
-                              placeholder="Posto / Nome"
+                              placeholder="Executor / Responsável"
                               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900"
                             />
                           </div>
@@ -1082,7 +1078,7 @@ export function TacticalPlansPanel({
                                   name: e.target.value,
                                 })
                               }
-                              placeholder="Posto / Nome"
+                              placeholder="Executor / Responsável"
                               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-900"
                             />
                           </div>

@@ -755,7 +755,7 @@ export function IndicatorEntryCard({
               type="text"
               value={recordedByInput}
               onChange={(e) => setRecordedByInput(e.target.value)}
-              placeholder="Posto/Nome ou Seção"
+              placeholder="Responsável ou Seção"
               className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-[#0B1F3A] focus:outline-none"
             />
           </div>

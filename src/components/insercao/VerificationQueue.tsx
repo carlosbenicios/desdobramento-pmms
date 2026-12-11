@@ -123,7 +123,7 @@ export function VerificationQueue() {
                 value={auditorName}
                 onChange={(e) => setAuditorName(e.target.value)}
                 aria-label="Verificador responsável"
-                placeholder="Posto/Nome — PM-2 ou DPE"
+                placeholder="Auditor PM-2 ou Homologador DPE"
                 className="w-52 bg-transparent text-xs font-semibold text-slate-800 focus:outline-none"
               />
             </div>

@@ -52,7 +52,7 @@ export const ROLE_META: Record<
     id: 'executor',
     label: 'Executor OPM',
     shortLabel: 'Executor OPM',
-    institutionRef: 'Oficial / Responsável na OPM',
+    institutionRef: 'Executor na OPM',
     scopeLabel: 'Local (Planos e Ações atribuídos à OPM)',
     badgeClass: 'border-emerald-200 bg-emerald-50 text-emerald-800',
     description:
@@ -333,7 +333,7 @@ export const SIMULATED_USERS: SimulatedUser[] = [
   {
     id: 'usr-dpe',
     name: 'Equipe DPE (Homologador)',
-    rankAndName: 'TC QOPM Kirly Douglas / Maj QOPM Wardivan',
+    rankAndName: 'Homologador DPE',
     matricula: '131636021',
     role: 'dpe_admin',
     unitId: 'DPE',
@@ -341,7 +341,7 @@ export const SIMULATED_USERS: SimulatedUser[] = [
   {
     id: 'usr-pm2',
     name: 'Equipe PM-2 (Auditoria)',
-    rankAndName: 'TC QOPM José Roberto / Sd QPPM Carlos Benício',
+    rankAndName: 'Auditor PM-2',
     matricula: '127755021',
     role: 'pm2_auditor',
     unitId: 'PM2',
@@ -349,7 +349,7 @@ export const SIMULATED_USERS: SimulatedUser[] = [
   {
     id: 'usr-cpm',
     name: 'Gestor CPM (Dono OE 1)',
-    rankAndName: 'Cel QOPM Comandante do CPM',
+    rankAndName: 'Gestor CPM',
     matricula: '101420021',
     role: 'gestor_tatico',
     unitId: 'CPM',
@@ -357,7 +357,7 @@ export const SIMULATED_USERS: SimulatedUser[] = [
   {
     id: 'usr-deip',
     name: 'Gestor DEIP (Dono OE 14)',
-    rankAndName: 'Cel QOPM Diretor da DEIP',
+    rankAndName: 'Gestor DEIP',
     matricula: '104890021',
     role: 'gestor_tatico',
     unitId: 'DEIP',
@@ -365,7 +365,7 @@ export const SIMULATED_USERS: SimulatedUser[] = [
   {
     id: 'usr-executor-opm',
     name: 'Executor OPM',
-    rankAndName: 'Oficial Executor (OPM)',
+    rankAndName: 'Executor OPM',
     matricula: '382140021',
     role: 'executor',
     unitId: '1BPM',

@@ -159,9 +159,9 @@ function hydrateWithDefaults(raw: Partial<StrategicStoreState>): StrategicStoreS
     ...(raw.initiativeConfigs ?? {}),
   };
 
-  const isLegacyPreV5 = (raw.schemaVersion ?? 1) < 5;
+  const isLegacyPreV6 = (raw.schemaVersion ?? 1) < 6;
   const demoWorkflow =
-    isDemo && isLegacyPreV5 ? createDemoWorkflowSeed(nowIso) : null;
+    isDemo && isLegacyPreV6 ? createDemoWorkflowSeed(nowIso) : null;
 
   const rawTacticalPlans = Array.isArray(raw.tacticalPlans)
     ? raw.tacticalPlans.map((p) => ({
