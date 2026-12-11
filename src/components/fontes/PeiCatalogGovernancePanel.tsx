@@ -13,6 +13,7 @@ import {
 import { useStrategicData } from '@/components/providers/StrategicDataProvider';
 import {
   getOrgUnit,
+  ORGANOGRAM_GROUP_META,
   PDCL_META,
   PMMS_ORG_UNITS,
 } from '@/lib/domain/org-hierarchy';
@@ -119,20 +120,23 @@ export function PeiCatalogGovernancePanel() {
     }
   };
 
-  const levelGroups: Array<{
-    level: 'estrategico' | 'setorial' | 'operacional' | 'subunidade';
-    title: string;
-    badge: string;
-  }> = [
-    { level: 'estrategico', title: 'Nível Estratégico', badge: 'bg-[#0B1F3A] text-[#D9B052]' },
-    { level: 'setorial', title: 'Nível Setorial / Tático (Diretorias e Comandos de Área)', badge: 'bg-sky-100 text-sky-900' },
-    { level: 'operacional', title: 'Nível Operacional (OPMs)', badge: 'bg-indigo-100 text-indigo-900' },
-    { level: 'subunidade', title: 'Subunidades / Seções Executoras', badge: 'bg-emerald-100 text-emerald-900' },
-  ];
+  const direcaoUnits = PMMS_ORG_UNITS.filter(
+    (u) => u.organogramGroup === 'direcao'
+  );
+  const diretoriaUnits = PMMS_ORG_UNITS.filter(
+    (u) => u.organogramGroup === 'direcao_setorial'
+  );
+  const apoioUnits = PMMS_ORG_UNITS.filter(
+    (u) => u.organogramGroup === 'apoio'
+  );
+  const grandesComandos = PMMS_ORG_UNITS.filter((u) => u.isGrandeComando);
+  const ensinoUnits = PMMS_ORG_UNITS.filter(
+    (u) => u.id === 'APM' || u.parentId === 'APM'
+  );
 
   return (
     <div className="space-y-6">
-      {/* DOCS 2 & 3 — Cadastro Estrutural do PEI: Titularidade OE, Pesos IEs e Fichas Técnicas PDCL */}
+      {/* Cadastro Estrutural do PEI: Titularidade OE, Pesos IEs e Fichas Técnicas PDCL */}
       <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs">
         <div className="flex flex-col justify-between gap-3 border-b border-slate-200 p-5 lg:flex-row lg:items-center">
           <div>
@@ -167,57 +171,221 @@ export function PeiCatalogGovernancePanel() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 cursor-pointer"
             >
               <Network className="h-3.5 w-3.5 text-[#0B1F3A]" />
-              {showOrgTree ? 'Ocultar Árvore' : 'Árvore de Unidades'}
+              {showOrgTree
+                ? 'Ocultar Organograma'
+                : `Organograma PMMS (${PMMS_ORG_UNITS.length})`}
             </button>
           </div>
         </div>
 
-        {/* Optional Collapsible Organizational Tree */}
+        {/* Organograma Oficial PMMS — Lei Complementar nº 190/2014 */}
         {showOrgTree ? (
-          <div className="border-b border-slate-200 bg-slate-50/70 p-5">
-            <p className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600">
-              <Building2 className="h-3.5 w-3.5 text-[#C89B3C]" />
-              Árvore Hierárquica de Unidades da PMMS ({PMMS_ORG_UNITS.length} unidades parametrizadas)
-            </p>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-              {levelGroups.map((grp) => {
-                const units = PMMS_ORG_UNITS.filter((u) => u.level === grp.level);
-                return (
-                  <div
-                    key={grp.level}
-                    className="rounded-xl border border-slate-200 bg-white p-3"
+          <div className="border-b border-slate-200 bg-slate-50/70 p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-700">
+                <Building2 className="h-3.5 w-3.5 text-[#C89B3C]" />
+                Organograma Oficial da PMMS — Lei Complementar nº 190/2014 ({PMMS_ORG_UNITS.length} unidades)
+              </p>
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                {(
+                  ['direcao', 'direcao_setorial', 'apoio', 'execucao'] as const
+                ).map((g) => (
+                  <span
+                    key={g}
+                    className={`rounded-md px-2 py-0.5 ${ORGANOGRAM_GROUP_META[g].badgeClass}`}
                   >
-                    <span
-                      className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-bold ${grp.badge}`}
+                    {ORGANOGRAM_GROUP_META[g].label}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* 3-column Top Row: Direção, Direção Setorial (12 Diretorias), Apoio */}
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+              {/* Órgãos de Direção */}
+              <div
+                className={`rounded-xl border p-3.5 ${ORGANOGRAM_GROUP_META.direcao.panelClass}`}
+              >
+                <span
+                  className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-extrabold ${ORGANOGRAM_GROUP_META.direcao.badgeClass}`}
+                >
+                  {ORGANOGRAM_GROUP_META.direcao.label} ({direcaoUnits.length})
+                </span>
+                <ul className="mt-2.5 space-y-1 text-[11px]">
+                  {direcaoUnits.map((u) => {
+                    const parent = u.parentId ? getOrgUnit(u.parentId) : null;
+                    return (
+                      <li
+                        key={u.id}
+                        className="flex items-start justify-between gap-1 rounded-md bg-white/80 px-2 py-1"
+                      >
+                        <span className="font-semibold text-slate-800">
+                          {u.code}{' '}
+                          <span className="font-normal text-slate-500">
+                            — {u.name}
+                          </span>
+                        </span>
+                        {parent ? (
+                          <span className="shrink-0 rounded bg-sky-100 px-1.5 py-0.2 text-[9px] font-bold text-sky-900">
+                            ↳ {parent.code}
+                          </span>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+
+              {/* Órgãos de Direção Setorial (12 Diretorias) */}
+              <div
+                className={`rounded-xl border p-3.5 ${ORGANOGRAM_GROUP_META.direcao_setorial.panelClass}`}
+              >
+                <span
+                  className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-extrabold ${ORGANOGRAM_GROUP_META.direcao_setorial.badgeClass}`}
+                >
+                  {ORGANOGRAM_GROUP_META.direcao_setorial.label} ({diretoriaUnits.length})
+                </span>
+                <ul className="mt-2.5 space-y-1 text-[11px]">
+                  {diretoriaUnits.map((u) => (
+                    <li
+                      key={u.id}
+                      className="flex items-start justify-between gap-1 rounded-md bg-white/85 px-2 py-1"
                     >
-                      {grp.title}
-                    </span>
-                    <ul className="mt-2 space-y-1.5 text-[11px]">
-                      {units.map((u) => {
-                        const parent = u.parentId ? getOrgUnit(u.parentId) : null;
-                        return (
-                          <li
-                            key={u.id}
-                            className="flex items-start justify-between gap-1 border-b border-slate-100 pb-1 last:border-0"
-                          >
-                            <span className="font-semibold text-slate-800">
-                              {u.code}{' '}
-                              <span className="font-normal text-slate-500">
-                                — {u.name}
-                              </span>
+                      <span className="font-semibold text-slate-800">
+                        {u.code}{' '}
+                        <span className="font-normal text-slate-500">
+                          — {u.name}
+                        </span>
+                      </span>
+                      <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.2 text-[9px] font-bold text-amber-900">
+                        ↳ EMG
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* Órgãos de Apoio + Ensino (DEIP -> APM) */}
+              <div className="space-y-3">
+                <div
+                  className={`rounded-xl border p-3.5 ${ORGANOGRAM_GROUP_META.apoio.panelClass}`}
+                >
+                  <span
+                    className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-extrabold ${ORGANOGRAM_GROUP_META.apoio.badgeClass}`}
+                  >
+                    {ORGANOGRAM_GROUP_META.apoio.label} ({apoioUnits.length})
+                  </span>
+                  <ul className="mt-2.5 space-y-1 text-[11px]">
+                    {apoioUnits.map((u) => {
+                      const parent = u.parentId ? getOrgUnit(u.parentId) : null;
+                      return (
+                        <li
+                          key={u.id}
+                          className="flex items-start justify-between gap-1 rounded-md bg-white/85 px-2 py-1"
+                        >
+                          <span className="font-semibold text-slate-800">
+                            {u.code}{' '}
+                            <span className="font-normal text-slate-500">
+                              — {u.name}
                             </span>
-                            {parent ? (
-                              <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.2 text-[9px] font-bold text-slate-500">
-                                ↳ {parent.code}
-                              </span>
-                            ) : null}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                );
-              })}
+                          </span>
+                          {parent ? (
+                            <span className="shrink-0 rounded bg-yellow-100 px-1.5 py-0.2 text-[9px] font-bold text-yellow-900">
+                              ↳ {parent.code}
+                            </span>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+
+                {/* Ensino (DEIP -> APM -> ISPM, CEFAP, CTPM) */}
+                <div
+                  className={`rounded-xl border p-3.5 ${ORGANOGRAM_GROUP_META.execucao.panelClass}`}
+                >
+                  <span
+                    className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-extrabold ${ORGANOGRAM_GROUP_META.execucao.badgeClass}`}
+                  >
+                    Órgãos de Execução — Ensino ({ensinoUnits.length})
+                  </span>
+                  <ul className="mt-2.5 space-y-1 text-[11px]">
+                    {ensinoUnits.map((u) => {
+                      const parent = u.parentId ? getOrgUnit(u.parentId) : null;
+                      return (
+                        <li
+                          key={u.id}
+                          className="flex items-start justify-between gap-1 rounded-md bg-white/85 px-2 py-1"
+                        >
+                          <span className="font-semibold text-slate-800">
+                            {u.code}{' '}
+                            <span className="font-normal text-slate-500">
+                              — {u.name}
+                            </span>
+                          </span>
+                          {parent ? (
+                            <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.2 text-[9px] font-bold text-emerald-900">
+                              ↳ {parent.code}
+                            </span>
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            {/* Full-width Órgãos de Execução: 13 Grandes Comandos + 38 OPMs */}
+            <div
+              className={`rounded-xl border p-4 ${ORGANOGRAM_GROUP_META.execucao.panelClass}`}
+            >
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <span
+                  className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-extrabold ${ORGANOGRAM_GROUP_META.execucao.badgeClass}`}
+                >
+                  Órgãos de Execução — Grandes Comandos ({grandesComandos.length}) e OPMs Subordinadas (38)
+                </span>
+                <span className="text-[10px] font-semibold text-emerald-900">
+                  Subordinação: Sub Cmt Geral → Grandes Comandos → OPMs
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                {grandesComandos.map((gc) => {
+                  const opms = PMMS_ORG_UNITS.filter(
+                    (u) => u.parentId === gc.id
+                  );
+                  return (
+                    <div
+                      key={gc.id}
+                      className="rounded-lg border border-emerald-200 bg-white p-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-1 border-b border-emerald-100 pb-1.5">
+                        <span className="rounded bg-emerald-700 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                          {gc.code}
+                        </span>
+                        <span className="text-[10px] font-bold text-slate-400">
+                          {opms.length} OPM(s)
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[10px] font-medium text-slate-500">
+                        {gc.name}
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {opms.map((opm) => (
+                          <span
+                            key={opm.id}
+                            title={opm.name}
+                            className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-bold text-slate-800"
+                          >
+                            {opm.code}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         ) : null}
@@ -245,13 +413,34 @@ export function PeiCatalogGovernancePanel() {
                 }
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 disabled:bg-slate-100 focus:border-[#0B1F3A] focus:outline-none"
               >
-                {PMMS_ORG_UNITS.filter(
-                  (u) => u.level === 'estrategico' || u.level === 'setorial' || u.level === 'operacional'
-                ).map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.code} — {u.name}
-                  </option>
-                ))}
+                <optgroup label="Órgãos de Direção">
+                  {direcaoUnits.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.code} — {u.name}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Órgãos de Direção Setorial (Diretorias)">
+                  {diretoriaUnits.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.code} — {u.name}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Grandes Comandos">
+                  {grandesComandos.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.code} — {u.name}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Órgãos de Apoio">
+                  {apoioUnits.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.code} — {u.name}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             </div>
 

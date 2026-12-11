@@ -316,9 +316,10 @@ export function StrategicDataProvider({
         id: 'DPE',
         code: 'DPE',
         name: 'Diretoria de Planejamento Estratégico',
-        level: 'estrategico' as const,
+        level: 'setorial' as const,
+        organogramGroup: 'direcao_setorial' as const,
         headerTitle: 'PMMS — DIRETORIA DE PLANEJAMENTO ESTRATÉGICO (DPE)',
-        commanderTitle: 'Diretor de Planejamento Estratégico',
+        commanderTitle: 'Diretor da DPE',
       },
     [activeUser.unitId]
   );

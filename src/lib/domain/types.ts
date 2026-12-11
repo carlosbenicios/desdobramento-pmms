@@ -40,11 +40,21 @@ export type OrgUnitLevel =
   | 'operacional'
   | 'subunidade';
 
+/** Classificação oficial do Organograma PMMS — Lei Complementar nº 190/2014 */
+export type OrganogramGroup =
+  | 'direcao'
+  | 'direcao_setorial'
+  | 'apoio'
+  | 'execucao';
+
 export interface OrgUnit {
   id: string;
   code: string;
   name: string;
   level: OrgUnitLevel;
+  organogramGroup: OrganogramGroup;
+  /** True para os 13 Grandes Comandos (CPM, CPA-1..7, CPE, CPFron, CPAmb, CPRv, CPRur) */
+  isGrandeComando?: boolean;
   parentId?: string;
   headerTitle: string;
   commanderTitle: string;

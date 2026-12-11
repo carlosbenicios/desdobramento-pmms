@@ -21,6 +21,7 @@ import type {
 } from '@/lib/domain/types';
 import {
   DEFAULT_USER_ID,
+  normalizeLegacyUnitId,
   SIMULATED_USERS,
 } from '@/lib/domain/org-hierarchy';
 import {
@@ -66,7 +67,8 @@ export interface ExternalIndicatorAdapter {
 function mergeCycleConfigs(
   savedMap: Record<string, IndicatorConfig> | undefined,
   baselineYear: number,
-  isLegacyV1: boolean
+  isLegacyV1: boolean,
+  refreshDemoResponsibles: boolean
 ): Record<string, IndicatorConfig> {
   const defaults = createDefaultConfigs(baselineYear);
   const merged: Record<string, IndicatorConfig> = { ...defaults };
@@ -79,6 +81,9 @@ function mergeCycleConfigs(
           ...defaults[ind.id],
           ...saved,
           indicatorId: ind.id,
+          responsibleUnit: refreshDemoResponsibles
+            ? defaults[ind.id].responsibleUnit
+            : saved.responsibleUnit,
           futureSourceNotes: isLegacyV1 ? '' : (saved.futureSourceNotes ?? ''),
           inPilotScope:
             typeof saved.inPilotScope === 'boolean'
@@ -101,6 +106,7 @@ function mergeCycleConfigs(
 
 function hydrateWithDefaults(raw: Partial<StrategicStoreState>): StrategicStoreState {
   const isLegacyV1 = (raw.schemaVersion ?? 1) < 2;
+  const isLegacyPreV7 = (raw.schemaVersion ?? 1) < 7;
   const isDemo = Boolean(raw.isDemoData);
   const nowIso =
     typeof raw.updatedAt === 'string'
@@ -135,7 +141,8 @@ function hydrateWithDefaults(raw: Partial<StrategicStoreState>): StrategicStoreS
     cycleConfigs[cycle.id] = mergeCycleConfigs(
       rawForCycle,
       cycle.baselineYear,
-      isLegacyV1
+      isLegacyV1,
+      isDemo && isLegacyPreV7
     );
   }
 
@@ -148,9 +155,18 @@ function hydrateWithDefaults(raw: Partial<StrategicStoreState>): StrategicStoreS
   }));
 
   const defaultObjGov = createDefaultObjectiveGovernance();
+  const normalizedSavedObjGov: typeof defaultObjGov = {};
+  if (raw.objectiveGovernance && !isLegacyPreV7) {
+    for (const [k, v] of Object.entries(raw.objectiveGovernance)) {
+      normalizedSavedObjGov[k] = {
+        ...v,
+        ownerUnitId: normalizeLegacyUnitId(v.ownerUnitId),
+      };
+    }
+  }
   const objectiveGovernance = {
     ...defaultObjGov,
-    ...(raw.objectiveGovernance ?? {}),
+    ...normalizedSavedObjGov,
   };
 
   const defaultIeConfigs = createDefaultInitiativeConfigs();
@@ -159,16 +175,17 @@ function hydrateWithDefaults(raw: Partial<StrategicStoreState>): StrategicStoreS
     ...(raw.initiativeConfigs ?? {}),
   };
 
-  const isLegacyPreV6 = (raw.schemaVersion ?? 1) < 6;
   const demoWorkflow =
-    isDemo && isLegacyPreV6 ? createDemoWorkflowSeed(nowIso) : null;
+    isDemo && isLegacyPreV7 ? createDemoWorkflowSeed(nowIso) : null;
 
   const rawTacticalPlans = Array.isArray(raw.tacticalPlans)
     ? raw.tacticalPlans.map((p) => ({
         ...p,
+        unitId: normalizeLegacyUnitId(p.unitId),
         planIndicators: Array.isArray(p.planIndicators) ? p.planIndicators : [],
         assignments: (p.assignments ?? []).map((a, idx) => ({
           ...a,
+          executorUnitId: normalizeLegacyUnitId(a.executorUnitId),
           actionCode:
             a.actionCode ||
             `${p.kind === 'setorial' ? 'AS' : 'AO'}-${p.unitId}-${String(idx + 1).padStart(2, '0')}`,
@@ -181,6 +198,8 @@ function hydrateWithDefaults(raw: Partial<StrategicStoreState>): StrategicStoreS
   const rawActionPlans = Array.isArray(raw.actionPlans)
     ? raw.actionPlans.map((ap) => ({
         ...ap,
+        unitId: normalizeLegacyUnitId(ap.unitId),
+        ownerUnitId: normalizeLegacyUnitId(ap.ownerUnitId),
         executionMethod: ap.executionMethod || '5w2h',
       }))
     : [];

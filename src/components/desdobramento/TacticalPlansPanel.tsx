@@ -188,23 +188,41 @@ export function TacticalPlansPanel({
     sectoralPlans.find((p) => p.id === parentSectoralPlanId) ??
     sectoralPlans[0];
 
-  const candidateUnits = useMemo(
-    () =>
-      PMMS_ORG_UNITS.filter((u) =>
-        kind === 'setorial'
-          ? u.level === 'setorial'
-          : u.level === 'operacional'
+  const sectoralUnitGroups = useMemo(() => {
+    const diretorias = PMMS_ORG_UNITS.filter(
+      (u) => u.organogramGroup === 'direcao_setorial'
+    );
+    const grandesComandos = PMMS_ORG_UNITS.filter((u) => u.isGrandeComando);
+    const apoio = PMMS_ORG_UNITS.filter((u) => u.organogramGroup === 'apoio');
+    return [
+      { label: `Órgãos de Direção Setorial (${diretorias.length} Diretorias)`, units: diretorias },
+      { label: `Grandes Comandos (${grandesComandos.length})`, units: grandesComandos },
+      { label: `Órgãos de Apoio (${apoio.length})`, units: apoio },
+    ];
+  }, []);
+
+  const operationalUnitGroups = useMemo(() => {
+    const grandesComandos = PMMS_ORG_UNITS.filter((u) => u.isGrandeComando);
+    const groups = grandesComandos.map((gc) => ({
+      label: `${gc.code} — ${gc.name}`,
+      units: PMMS_ORG_UNITS.filter(
+        (u) => u.level === 'operacional' && u.parentId === gc.id
       ),
-    [kind]
-  );
+    }));
+    const ensinoUnits = PMMS_ORG_UNITS.filter(
+      (u) => u.id === 'APM' || u.parentId === 'APM'
+    );
+    groups.push({
+      label: 'DEIP — Unidades de Ensino (APM / ISPM / CEFAP / CTPM)',
+      units: ensinoUnits,
+    });
+    return groups.filter((g) => g.units.length > 0);
+  }, []);
 
   const executorUnits = useMemo(
     () =>
       PMMS_ORG_UNITS.filter(
-        (u) =>
-          u.level === 'operacional' ||
-          u.level === 'subunidade' ||
-          u.level === 'setorial'
+        (u) => u.level === 'operacional' || u.level === 'setorial'
       ),
     []
   );
@@ -224,7 +242,7 @@ export function TacticalPlansPanel({
     configByKey[key] ?? {
       actionTitle: '',
       executionMethod: '5w2h',
-      unitId: kind === 'setorial' ? unitId : '1BPM-P3',
+      unitId: kind === 'setorial' ? unitId : '1BPM',
       name: '',
     };
 
@@ -236,7 +254,7 @@ export function TacticalPlansPanel({
       const current = prev[key] ?? {
         actionTitle: '',
         executionMethod: '5w2h' as ExecutionMethod,
-        unitId: kind === 'setorial' ? unitId : '1BPM-P3',
+        unitId: kind === 'setorial' ? unitId : '1BPM',
         name: '',
       };
       return { ...prev, [key]: { ...current, ...patch } };
@@ -728,10 +746,17 @@ export function TacticalPlansPanel({
                 onChange={(e) => setUnitId(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900"
               >
-                {candidateUnits.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.code} — {u.name}
-                  </option>
+                {(kind === 'setorial'
+                  ? sectoralUnitGroups
+                  : operationalUnitGroups
+                ).map((grp) => (
+                  <optgroup key={grp.label} label={grp.label}>
+                    {grp.units.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.code} — {u.name}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
             </div>

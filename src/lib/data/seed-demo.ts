@@ -22,7 +22,7 @@ import type {
   VerificationStatus,
 } from '@/lib/domain/types';
 
-export const STORE_SCHEMA_VERSION = 6;
+export const STORE_SCHEMA_VERSION = 7;
 
 const DEFAULT_PILOT_SET = new Set(PILOT_PRESET_IDS.estratificado);
 
@@ -199,7 +199,7 @@ export function createDemoWorkflowSeed(nowIso: string): {
           ieCode: 'OE1.IE1',
           indicatorId: 'IND-01.1',
           executionMethod: '5w2h',
-          executorUnitId: '1BPM-P3',
+          executorUnitId: '1BPM',
           executorName: 'Executor OPM (1º BPM)',
           assignedAt: '2026-01-18T12:00:00.000Z',
         },
@@ -212,7 +212,7 @@ export function createDemoWorkflowSeed(nowIso: string): {
           ieCode: 'OE1.IE12',
           indicatorId: 'IND-01.2',
           executionMethod: 'okr',
-          executorUnitId: '9BPM-P3',
+          executorUnitId: '9BPM',
           executorName: 'Executor OPM (9º BPM)',
           assignedAt: '2026-01-18T12:00:00.000Z',
         },
@@ -268,7 +268,7 @@ export function createDemoWorkflowSeed(nowIso: string): {
           parentPlanId: 'plan-ps-cpm-001',
           parentAssignmentId: 'asg-cpm-1',
           executionMethod: '5w2h',
-          executorUnitId: '1BPM-P3',
+          executorUnitId: '1BPM',
           executorName: 'Executor OPM (1º BPM)',
           assignedAt: '2026-01-25T10:00:00.000Z',
         },
@@ -321,7 +321,7 @@ export function createDemoWorkflowSeed(nowIso: string): {
           ieCode: 'OE14.IE1',
           indicatorId: 'IND-14.1',
           executionMethod: '5w2h',
-          executorUnitId: 'APM-DE',
+          executorUnitId: 'APM',
           executorName: 'Executor OPM (APM)',
           assignedAt: '2026-01-21T11:00:00.000Z',
         },
@@ -334,7 +334,7 @@ export function createDemoWorkflowSeed(nowIso: string): {
           ieCode: 'OE14.IE4',
           indicatorId: 'IND-14.2',
           executionMethod: 'okr',
-          executorUnitId: 'APM-DE',
+          executorUnitId: 'APM',
           executorName: 'Executor OPM (APM)',
           assignedAt: '2026-01-21T11:00:00.000Z',
         },
@@ -353,7 +353,7 @@ export function createDemoWorkflowSeed(nowIso: string): {
       kind: 'operacional',
       unitId: 'APM',
       parentSectoralPlanId: 'plan-ps-deip-002',
-      title: 'Plano Operacional da APM/CEFAP — Execução de Turmas e Simpósios',
+      title: 'Plano Operacional da APM — Execução de Turmas e Simpósios',
       status: 'homologado',
       planIndicators: [
         {
@@ -379,12 +379,12 @@ export function createDemoWorkflowSeed(nowIso: string): {
           parentPlanId: 'plan-ps-deip-002',
           parentAssignmentId: 'asg-deip-2',
           executionMethod: 'okr',
-          executorUnitId: 'APM-DE',
+          executorUnitId: 'APM',
           executorName: 'Executor OPM (APM)',
           assignedAt: '2026-01-29T09:00:00.000Z',
         },
       ],
-      createdBy: 'Gestor APM/CEFAP',
+      createdBy: 'Gestor APM',
       createdAt: '2026-01-29T09:00:00.000Z',
       submittedAt: '2026-01-30T11:00:00.000Z',
       homologatedBy: 'Homologador DPE',
@@ -446,7 +446,7 @@ export function createDemoWorkflowSeed(nowIso: string): {
       objectiveId: 'OE-01',
       ieCode: 'OE1.IE1',
       indicatorId: 'IND-01.1',
-      unitId: '1BPM-P3',
+      unitId: '1BPM',
       ownerUnitId: 'CPM',
       executionMethod: '5w2h',
       what: 'Reestruturar malha de setores de radiopatrulha com base em manchas criminais (hotspots) e ampliar rondas comunitárias na área central.',
@@ -512,12 +512,12 @@ export function createDemoWorkflowSeed(nowIso: string): {
       objectiveId: 'OE-14',
       ieCode: 'OE14.IE1',
       indicatorId: 'IND-14.1',
-      unitId: 'APM-DE',
+      unitId: 'APM',
       ownerUnitId: 'DEIP',
       executionMethod: '5w2h',
       what: 'Implantar o Programa Modular de Nivelamento e Desenvolvimento de Competências nas OPMs da Capital e Interior.',
       why: 'OE14.IE1 → AS-DEIP-01: Capacitar continuadamente policiais para os tipos de Policiamento Ostensivo.',
-      where: 'APM/CEFAP e polos regionais de ensino nos CPAs 1 a 4.',
+      where: 'APM e polos regionais de ensino nos CPAs 1 a 4.',
       whenStart: '2026-02-10',
       whenEnd: '2026-11-30',
       who: 'Executor OPM (APM)',
@@ -578,19 +578,19 @@ export function createDemoWorkflowSeed(nowIso: string): {
       objectiveId: 'OE-14',
       ieCode: 'OE14.IE4',
       indicatorId: 'IND-14.2',
-      unitId: 'APM-DE',
+      unitId: 'APM',
       ownerUnitId: 'DEIP',
       executionMethod: 'okr',
       what: 'Consolidar o circuito anual de simpósios, workshops e seminários técnicos de nivelamento da PMMS via OKR.',
       why: 'OE14.IE4 → AS-DEIP-02 → AO-APM-01: Fomentar simpósios, seminários, workshops e encontros de interesse institucional.',
-      where: 'APM/CEFAP (Campo Grande) e transmissão simultânea para todos os CPAs.',
+      where: 'APM (Campo Grande) e transmissão simultânea para todos os CPAs.',
       whenStart: '2026-02-15',
       whenEnd: '2026-12-10',
       who: 'Executor OPM (APM)',
       how: 'Gestão trimestral por OKR com check-ins mensais de KRs mensuráveis.',
       howMuch: 'Recursos orgânicos APM/DEIP.',
       okrObjective:
-        'Transformar a APM/CEFAP em polo estadual de atualização técnico-doutrinária com participação efetiva de todas as regiões do MS.',
+        'Transformar a APM em polo estadual de atualização técnico-doutrinária com participação efetiva de todas as regiões do MS.',
       keyResults: [
         {
           id: 'kr-apm-1',
@@ -638,7 +638,7 @@ export function createDemoWorkflowSeed(nowIso: string): {
       objectiveId: 'OE-01',
       ieCode: 'OE1.IE12',
       indicatorId: 'IND-01.2',
-      unitId: '9BPM-P3',
+      unitId: '9BPM',
       ownerUnitId: 'CPM',
       executionMethod: 'okr',
       what: 'Ampliar cobertura de visitas fiscalizatórias do PROMUSE e resposta integrada a ocorrências de violência doméstica.',
@@ -707,7 +707,7 @@ export function createDemoWorkflowSeed(nowIso: string): {
       ieCode: 'OE1.IE1',
       indicatorId: 'IND-01.1',
       phaseId: 'ph-1bpm-1',
-      unitId: '1BPM-P3',
+      unitId: '1BPM',
       ownerUnitId: 'CPM',
       period: '2026-Q1',
       executionSummary:
@@ -738,7 +738,7 @@ export function createDemoWorkflowSeed(nowIso: string): {
           step: 'submissao',
           actorName: 'Executor OPM (1º BPM)',
           actorRole: 'executor',
-          unitName: '1º BPM / P3',
+          unitName: '1º BPM',
           timestamp: '2026-03-28T16:00:00.000Z',
           notes: 'Submissão da evidência da Fase 1.',
         },
@@ -777,7 +777,7 @@ export function createDemoWorkflowSeed(nowIso: string): {
       ieCode: 'OE1.IE1',
       indicatorId: 'IND-01.1',
       phaseId: 'ph-1bpm-2',
-      unitId: '1BPM-P3',
+      unitId: '1BPM',
       ownerUnitId: 'CPM',
       period: '2026-Q2',
       executionSummary:
@@ -804,7 +804,7 @@ export function createDemoWorkflowSeed(nowIso: string): {
           step: 'submissao',
           actorName: 'Executor OPM (1º BPM)',
           actorRole: 'executor',
-          unitName: '1º BPM / P3',
+          unitName: '1º BPM',
           timestamp: '2026-06-29T14:00:00.000Z',
         },
         {
@@ -834,7 +834,7 @@ export function createDemoWorkflowSeed(nowIso: string): {
       ieCode: 'OE1.IE1',
       indicatorId: 'IND-01.1',
       phaseId: 'ph-1bpm-3',
-      unitId: '1BPM-P3',
+      unitId: '1BPM',
       ownerUnitId: 'CPM',
       period: '2026-Q3',
       executionSummary:
@@ -856,7 +856,7 @@ export function createDemoWorkflowSeed(nowIso: string): {
           step: 'submissao',
           actorName: 'Executor OPM (1º BPM)',
           actorRole: 'executor',
-          unitName: '1º BPM / P3',
+          unitName: '1º BPM',
           timestamp: nowIso,
           notes: 'Aguardando conferência material do Gestor do OE (CPM — Nível 1).',
         },
@@ -871,7 +871,7 @@ export function createDemoWorkflowSeed(nowIso: string): {
       ieCode: 'OE14.IE1',
       indicatorId: 'IND-14.1',
       phaseId: 'ph-apm-2',
-      unitId: 'APM-DE',
+      unitId: 'APM',
       ownerUnitId: 'DEIP',
       period: '2026-Q3',
       executionSummary:
@@ -899,7 +899,7 @@ export function createDemoWorkflowSeed(nowIso: string): {
           step: 'submissao',
           actorName: 'Executor OPM (APM)',
           actorRole: 'executor',
-          unitName: 'APM / Div. Ensino',
+          unitName: 'APM',
           timestamp: '2026-09-25T15:00:00.000Z',
         },
         {
@@ -1224,7 +1224,7 @@ export function createDemoStoreState(): StrategicStoreState {
       ],
     },
 
-    // OE 13 — APM/CEFAP (+10% capacitações parceria)
+    // OE 13 — APM (+10% capacitações parceria)
     {
       indicatorId: 'IND-13.1',
       values: [
