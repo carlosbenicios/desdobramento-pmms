@@ -417,11 +417,11 @@ export function RelatoriosView() {
             </span>
           </div>
           <h1 className="mt-2 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
-            Relatórios Parciais Automáticos e Exportação PDF Oficial
+            Relatórios Parciais Automáticos e Versão PDF
           </h1>
           <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-            Emita relatórios comparativos por cadência organizacional e os 7
-            documentos estruturados do SisGEGov/PMMS em PDF oficial diagramado.
+            Emita relatórios comparativos por cadência organizacional e a versão
+            PDF dos 7 documentos estruturados do SisGEGov/PMMS.
           </p>
         </div>
 
@@ -434,12 +434,12 @@ export function RelatoriosView() {
         </Link>
       </header>
 
-      {/* BLOCO A — 7 DOCUMENTOS ESTRUTURADOS EM PDF OFICIAL */}
+      {/* BLOCO A — 7 DOCUMENTOS ESTRUTURADOS EM VERSÃO PDF */}
       <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-4">
         <div className="flex items-center gap-2">
           <FileText className="h-4 w-4 text-[#C89B3C]" />
           <h2 className="text-base font-bold text-slate-900">
-            Central de Exportação PDF Oficial — Os 7 Documentos Estruturados
+            Versão PDF — Os 7 Documentos Estruturados
           </h2>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -473,7 +473,7 @@ export function RelatoriosView() {
                 ) : (
                   <Download className="h-3.5 w-3.5" />
                 )}
-                Emitir PDF Oficial
+                Versão PDF
               </button>
             </div>
           ))}
@@ -505,7 +505,7 @@ export function RelatoriosView() {
               ) : (
                 <Download className="h-4 w-4 text-[#D9B052]" />
               )}
-              Exportar Relatório Parcial (PDF Oficial)
+              Versão PDF
             </button>
           </div>
 

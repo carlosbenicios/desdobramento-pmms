@@ -6,12 +6,10 @@ import {
   Award,
   Building2,
   Compass,
-  Download,
   FileCheck2,
   GitBranch,
   Image as ImageIcon,
   Layers,
-  Loader2,
   Map as MapIcon,
   ShieldCheck,
   Sparkles,
@@ -31,7 +29,6 @@ import {
   PERSPECTIVE_ORDER,
 } from '@/lib/domain/portaria-002-2025';
 import type { ObjectiveEvaluation } from '@/lib/domain/types';
-import { downloadOfficialPdf } from '@/lib/pdf/download-pdf';
 
 interface StrategicMapSectionProps {
   evaluations: ObjectiveEvaluation[];
@@ -44,7 +41,6 @@ export function StrategicMapSection({
 }: StrategicMapSectionProps) {
   const {
     state,
-    activeCycle,
     activeUser,
     activeUserUnit,
     cycleTacticalPlans,
@@ -55,7 +51,6 @@ export function StrategicMapSection({
 
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [viewMode, setViewMode] = useState<'interativo' | 'imagem'>('interativo');
-  const [exportingPdf, setExportingPdf] = useState(false);
 
   const roleMeta = ROLE_META[activeUser.role];
   const unitPath = useMemo(
@@ -146,63 +141,6 @@ export function StrategicMapSection({
     reader.readAsDataURL(file);
   };
 
-  const handleExportMapPdf = async () => {
-    setExportingPdf(true);
-    try {
-      await downloadOfficialPdf({
-        docKind: 'mapa_estrategico',
-        docCode: `PMMS-MAPA-${activeCycle.id}`,
-        docTypeLabel: 'DOCUMENTO 1 — MAPA ESTRATÉGICO INSTITUCIONAL',
-        title: `Mapa Estratégico Consolidado — ${activeCycle.name}`,
-        unitHeader: activeUserUnit.headerTitle,
-        cycleName: activeCycle.name,
-        statusLabel: 'VIGENTE — VISÃO CONSOLIDADA',
-        metadata: [
-          { label: 'Ciclo Estratégico', value: activeCycle.name },
-          { label: 'Referência Normativa', value: activeCycle.normativeRef },
-          { label: 'Emitido por', value: activeUser.rankAndName },
-          { label: 'Perfil / Unidade', value: `${roleMeta.label} (${activeUserUnit.code})` },
-        ],
-        sections: [
-          {
-            heading: `Identidade Organizacional — ${PEI_IDENTITY.edition}`,
-            paragraphs: [
-              `Missão: ${PEI_IDENTITY.mission}`,
-              `Propósito: ${PEI_IDENTITY.purpose}`,
-              `Visão de Futuro: ${PEI_IDENTITY.vision}`,
-              `Valores (${PEI_IDENTITY.values.length}): ${PEI_IDENTITY.values.join(' • ')}`,
-            ],
-          },
-          ...PERSPECTIVE_ORDER.map((persp) => {
-            const objs = evaluations.filter(
-              (o) => o.objective.perspective === persp
-            );
-            return {
-              heading: `Perspectiva BSC: ${PERSPECTIVE_META[persp].label}`,
-              table: {
-                headers: ['OE', 'Objetivo Estratégico', 'Unidade Titular', 'Progresso', 'Situação'],
-                colWidths: [10, 48, 16, 12, 14],
-                rows: objs.map((o) => {
-                  const ownerId = state.objectiveGovernance?.[o.objective.id]?.ownerUnitId;
-                  return [
-                    o.objective.code,
-                    o.objective.title,
-                    getOrgUnit(ownerId)?.code || 'DPE',
-                    `${o.averageProgress}%`,
-                    STATUS_META[o.overallStatus].shortLabel,
-                  ];
-                }),
-              },
-            };
-          }),
-        ],
-        filename: `PMMS_Doc1_Mapa_Estrategico_${activeCycle.id}.pdf`,
-      });
-    } finally {
-      setExportingPdf(false);
-    }
-  };
-
   return (
     <div className="space-y-4">
       {/* BLOCO SUPERIOR UNIVERSAL: Doc 1 — Mapa Estratégico Institucional */}
@@ -270,20 +208,6 @@ export function StrategicMapSection({
                 </button>
               </>
             ) : null}
-
-            <button
-              type="button"
-              disabled={exportingPdf}
-              onClick={handleExportMapPdf}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#C89B3C] px-2.5 py-1.5 text-[11px] font-bold text-[#071426] transition hover:bg-[#D9B052] disabled:opacity-60 cursor-pointer"
-            >
-              {exportingPdf ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
-              ) : (
-                <Download className="h-3 w-3" />
-              )}
-              PDF Oficial
-            </button>
           </div>
         </div>
 
@@ -525,7 +449,7 @@ export function StrategicMapSection({
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
             >
               <FileCheck2 className="h-3.5 w-3.5 text-[#0B1F3A]" />
-              PDFs
+              Relatórios
             </Link>
           </div>
         </div>
