@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo } from 'react';
 import Link from 'next/link';
 import {
   Award,
@@ -8,12 +8,9 @@ import {
   Compass,
   FileCheck2,
   GitBranch,
-  Image as ImageIcon,
-  Layers,
   Map as MapIcon,
   ShieldCheck,
   Sparkles,
-  Upload,
 } from 'lucide-react';
 import { useStrategicData } from '@/components/providers/StrategicDataProvider';
 import { STATUS_META } from '@/lib/domain/calculations';
@@ -46,11 +43,7 @@ export function StrategicMapSection({
     cycleTacticalPlans,
     cycleActionPlans,
     cycleEvidenceReports,
-    updateStrategicMap,
   } = useStrategicData();
-
-  const fileRef = useRef<HTMLInputElement | null>(null);
-  const [viewMode, setViewMode] = useState<'interativo' | 'imagem'>('interativo');
 
   const roleMeta = ROLE_META[activeUser.role];
   const unitPath = useMemo(
@@ -119,31 +112,9 @@ export function StrategicMapSection({
     activeUser.role,
   ]);
 
-  const handleUploadMapImage = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    if (file.size > 3 * 1024 * 1024) {
-      window.alert('Selecione uma imagem de até 3 MB (PNG, JPG ou WebP).');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        updateStrategicMap({
-          imageDataUrl: reader.result,
-          uploadedAt: new Date().toISOString(),
-          uploadedBy: activeUser.rankAndName,
-        });
-        setViewMode('imagem');
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
   return (
     <div className="space-y-4">
-      {/* BLOCO SUPERIOR UNIVERSAL: Doc 1 — Mapa Estratégico Institucional */}
+      {/* BLOCO SUPERIOR UNIVERSAL: Mapa Estratégico Institucional Interativo */}
       <section className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-2xs">
         <div className="flex flex-col justify-between gap-3 border-b border-slate-200 bg-gradient-to-r from-[#0B1F3A] to-[#13325C] px-5 py-4 text-white sm:flex-row sm:items-center">
           <div>
@@ -160,89 +131,9 @@ export function StrategicMapSection({
               {state.strategicMap?.title || 'Mapa Estratégico Institucional — PMMS'}
             </h2>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg bg-white/10 p-0.5 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setViewMode('interativo')}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-semibold transition cursor-pointer ${
-                  viewMode === 'interativo'
-                    ? 'bg-white text-[#0B1F3A]'
-                    : 'text-slate-200 hover:text-white'
-                }`}
-              >
-                <Layers className="h-3 w-3" />
-                Mapa Interativo
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('imagem')}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-semibold transition cursor-pointer ${
-                  viewMode === 'imagem'
-                    ? 'bg-white text-[#0B1F3A]'
-                    : 'text-slate-200 hover:text-white'
-                }`}
-              >
-                <ImageIcon className="h-3 w-3" />
-                Diagrama Oficial
-              </button>
-            </div>
-
-            {activeUser.role === 'dpe_admin' ? (
-              <>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  onChange={handleUploadMapImage}
-                  className="hidden"
-                />
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/20 cursor-pointer"
-                >
-                  <Upload className="h-3 w-3 text-[#D9B052]" />
-                  Upload Imagem
-                </button>
-              </>
-            ) : null}
-          </div>
         </div>
 
-        {viewMode === 'imagem' ? (
-          <div className="p-5">
-            {state.strategicMap?.imageDataUrl ? (
-              <div className="space-y-2 text-center">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={state.strategicMap.imageDataUrl}
-                  alt="Mapa Estratégico Institucional da PMMS"
-                  className="mx-auto max-h-[460px] rounded-xl border border-slate-200 object-contain shadow-xs"
-                />
-                <p className="text-[11px] text-slate-500">
-                  Diagrama oficial carregado por{' '}
-                  <strong>{state.strategicMap.uploadedBy || 'DPE'}</strong>.
-                </p>
-              </div>
-            ) : (
-              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
-                <ImageIcon className="mx-auto h-8 w-8 text-slate-400" />
-                <p className="mt-2 text-xs font-bold text-slate-700">
-                  Nenhuma imagem externa do Mapa Estratégico carregada ainda
-                </p>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Com o perfil <strong>Administrador Estratégico (DPE)</strong>,
-                  clique em <em>Upload Imagem</em> para anexar o diagrama oficial
-                  do PEI/PMMS (PNG/JPG), ou utilize a aba{' '}
-                  <strong>Mapa Interativo</strong> com botões clicáveis dos 18 OEs.
-                </p>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-3 p-4 sm:p-5">
+        <div className="space-y-3 p-4 sm:p-5">
             {/* Visão de Futuro — Topo do Mapa Estratégico (PEI PMMS) */}
             <div className="rounded-xl border border-[#C89B3C]/40 bg-gradient-to-r from-amber-50/90 via-white to-amber-50/60 px-4 py-3">
               <div className="flex items-start gap-2.5">
@@ -378,8 +269,7 @@ export function StrategicMapSection({
                 </div>
               </div>
             </div>
-          </div>
-        )}
+        </div>
       </section>
 
       {/* BLOCO INFERIOR CONTEXTUAL: Unidade Logada + Pendências de Aprovação */}
