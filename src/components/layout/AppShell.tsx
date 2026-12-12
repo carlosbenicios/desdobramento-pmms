@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation';
 import {
   BarChart3,
   BookOpen,
+  Building2,
   ClipboardEdit,
   Database,
   FileText,
@@ -29,6 +30,13 @@ const NAV_ITEMS = [
     subtitle: 'Mapa e Painel',
     icon: BarChart3,
     badgeKey: 'progress' as const,
+  },
+  {
+    href: '/comandos',
+    label: 'Por Comando',
+    subtitle: 'Comandos e OPMs',
+    icon: Building2,
+    badgeKey: 'commands' as const,
   },
   {
     href: '/desdobramento',
@@ -88,13 +96,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   const renderBadge = (
-    key: 'progress' | 'workflow' | 'measured' | 'reports' | 'sources'
+    key: 'progress' | 'commands' | 'workflow' | 'measured' | 'reports' | 'sources'
   ) => {
     if (!isHydrated) return null;
     if (key === 'progress') {
       return (
         <span className="tabular-nums shrink-0 whitespace-nowrap rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
           {summary.overallProgress}%
+        </span>
+      );
+    }
+    if (key === 'commands') {
+      return (
+        <span className="shrink-0 whitespace-nowrap rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-medium text-slate-300">
+          13 GC
         </span>
       );
     }

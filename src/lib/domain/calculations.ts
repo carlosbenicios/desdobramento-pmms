@@ -6,7 +6,11 @@ import {
   REFERENCE_PERIODS,
   STRATEGIC_OBJECTIVES,
 } from './portaria-002-2025';
-import { getDefaultPdclForIndicator } from './org-hierarchy';
+import {
+  getDefaultPdclForIndicator,
+  getDescendantUnitIds,
+  PMMS_ORG_UNITS,
+} from './org-hierarchy';
 import type {
   ActionPlan5W2H,
   BscPerspective,
@@ -18,7 +22,9 @@ import type {
   MeasurementRecord,
   ObjectiveEvaluation,
   OkrKeyResult,
+  OrgUnit,
   PlanIndicator,
+  PlanStatus,
   StrategicStoreState,
   SubMetricEvaluation,
   TacticalPlan,
@@ -1369,4 +1375,396 @@ export function buildPeriodicReport(
     overallDelta: overallCurrent - overallPrevious,
     rows,
   };
+}
+
+// =============================================================================
+// ACOMPANHAMENTO POR COMANDO / DIRETORIA / OPM (ORGANOGRAMA LC Nº 190/2014)
+// =============================================================================
+
+export type CommandCategory = 'grandes_comandos' | 'diretorias' | 'apoio';
+
+export type CommandHealthStatus = 'em_dia' | 'atencao' | 'critico' | 'sem_plano';
+
+export const COMMAND_HEALTH_META: Record<
+  CommandHealthStatus,
+  {
+    label: string;
+    shortLabel: string;
+    badgeClass: string;
+    dotClass: string;
+  }
+> = {
+  em_dia: {
+    label: 'Em Dia',
+    shortLabel: 'Em Dia',
+    badgeClass: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    dotClass: 'bg-emerald-500',
+  },
+  atencao: {
+    label: 'Em Evolução / Atenção',
+    shortLabel: 'Atenção',
+    badgeClass: 'border-amber-200 bg-amber-50 text-amber-800',
+    dotClass: 'bg-amber-500',
+  },
+  critico: {
+    label: 'Crítico / Atraso',
+    shortLabel: 'Crítico',
+    badgeClass: 'border-rose-200 bg-rose-50 text-rose-800',
+    dotClass: 'bg-rose-500',
+  },
+  sem_plano: {
+    label: 'Sem Plano',
+    shortLabel: 'Sem Plano',
+    badgeClass: 'border-slate-200 bg-slate-100 text-slate-600',
+    dotClass: 'bg-slate-400',
+  },
+};
+
+export interface SubordinateOpmSummary {
+  unit: OrgUnit;
+  operationalPlans: TacticalPlan[];
+  planStatus: PlanStatus | 'sem_plano';
+  indicators: PlanIndicator[];
+  indicatorsAvgProgress: number;
+  actionPlans: ActionPlan5W2H[];
+  count5w2h: number;
+  countOkr: number;
+  avgExecutionProgress: number;
+  evidencesTotal: number;
+  evidencesHomologated: number;
+  pendingCount: number;
+  overduePhasesCount: number;
+  healthStatus: CommandHealthStatus;
+}
+
+export interface CommandUnitSummary {
+  unit: OrgUnit;
+  category: CommandCategory;
+  ownedObjectiveCodes: string[];
+  sectoralPlans: TacticalPlan[];
+  sectoralPlanStatus: PlanStatus | 'sem_plano';
+  sectoralIndicators: PlanIndicator[];
+  sectoralIndicatorsAvg: number;
+  subordinates: SubordinateOpmSummary[];
+  subordinatesTotal: number;
+  subordinatesWithPlan: number;
+  subordinatesHomologated: number;
+  adhesionPercent: number;
+  operationalIndicatorsAvg: number;
+  combinedIndicatorsAvg: number;
+  allActionPlans: ActionPlan5W2H[];
+  count5w2h: number;
+  countOkr: number;
+  avgExecutionProgress: number;
+  allEvidences: EvidenceReport[];
+  evidencesHomologated: number;
+  pendingApprovalsIda: number;
+  pendingValidationsN1: number;
+  pendingValidationsN2: number;
+  totalPending: number;
+  overduePhasesCount: number;
+  hasActivity: boolean;
+  healthStatus: CommandHealthStatus;
+}
+
+function resolveBestPlanStatus(plans: TacticalPlan[]): PlanStatus | 'sem_plano' {
+  if (plans.length === 0) return 'sem_plano';
+  if (plans.some((p) => p.status === 'homologado')) return 'homologado';
+  if (plans.some((p) => p.status === 'aguardando_homologacao')) {
+    return 'aguardando_homologacao';
+  }
+  if (plans.some((p) => p.status === 'devolvido')) return 'devolvido';
+  return 'rascunho';
+}
+
+function countOverduePhases(plans: ActionPlan5W2H[], refDateIso: string): number {
+  let overdue = 0;
+  for (const ap of plans) {
+    if (ap.executionMethod === 'okr') continue;
+    for (const ph of ap.phases ?? []) {
+      if (ph.status !== 'homologada' && ph.dueDate && ph.dueDate < refDateIso) {
+        overdue++;
+      }
+    }
+  }
+  return overdue;
+}
+
+export function buildCommandMonitoringSummaries(
+  state: StrategicStoreState,
+  cycleId: string
+): CommandUnitSummary[] {
+  const refDateIso = new Date().toISOString().slice(0, 10);
+  const cyclePlans = (state.tacticalPlans ?? []).filter(
+    (p) => p.cycleId === cycleId
+  );
+  const cycleActions = (state.actionPlans ?? []).filter(
+    (a) => a.cycleId === cycleId
+  );
+  const cycleEvidences = (state.evidenceReports ?? []).filter(
+    (e) => e.cycleId === cycleId
+  );
+
+  const unitById = new Map(PMMS_ORG_UNITS.map((u) => [u.id, u]));
+
+  // Precompute owned OE codes per unitId
+  const ownedOesByUnit = new Map<string, string[]>();
+  for (const oe of STRATEGIC_OBJECTIVES) {
+    const ownerId = state.objectiveGovernance?.[oe.id]?.ownerUnitId;
+    if (!ownerId) continue;
+    const list = ownedOesByUnit.get(ownerId) ?? [];
+    list.push(oe.code);
+    ownedOesByUnit.set(ownerId, list);
+  }
+
+  const commandRoots: Array<{ unit: OrgUnit; category: CommandCategory }> = [
+    ...PMMS_ORG_UNITS.filter((u) => u.isGrandeComando).map((unit) => ({
+      unit,
+      category: 'grandes_comandos' as const,
+    })),
+    ...PMMS_ORG_UNITS.filter((u) => u.organogramGroup === 'direcao_setorial').map(
+      (unit) => ({
+        unit,
+        category: 'diretorias' as const,
+      })
+    ),
+    ...PMMS_ORG_UNITS.filter((u) => u.organogramGroup === 'apoio').map((unit) => ({
+      unit,
+      category: 'apoio' as const,
+    })),
+  ];
+
+  return commandRoots.map(({ unit, category }) => {
+    const descendantIds = getDescendantUnitIds(unit.id);
+    const subtreeSet = new Set(descendantIds);
+    const subUnits = descendantIds
+      .filter((id) => id !== unit.id)
+      .map((id) => unitById.get(id))
+      .filter((u): u is OrgUnit => Boolean(u));
+
+    const sectoralPlans = cyclePlans.filter(
+      (p) => p.kind === 'setorial' && p.unitId === unit.id
+    );
+    const sectoralPlanStatus = resolveBestPlanStatus(sectoralPlans);
+    const sectoralIndicators = sectoralPlans.flatMap(
+      (p) => p.planIndicators ?? []
+    );
+    const sectoralIndicatorsAvg =
+      sectoralIndicators.length > 0
+        ? Math.round(
+            sectoralIndicators.reduce(
+              (acc, ind) => acc + evaluatePlanIndicatorProgress(ind),
+              0
+            ) / sectoralIndicators.length
+          )
+        : 0;
+
+    // Build subordinate OPM / Ensino breakdown
+    const subordinates: SubordinateOpmSummary[] = subUnits.map((sub) => {
+      const opPlans = cyclePlans.filter(
+        (p) => p.kind === 'operacional' && p.unitId === sub.id
+      );
+      const opIndicators = opPlans.flatMap((p) => p.planIndicators ?? []);
+      const opIndAvg =
+        opIndicators.length > 0
+          ? Math.round(
+              opIndicators.reduce(
+                (acc, ind) => acc + evaluatePlanIndicatorProgress(ind),
+                0
+              ) / opIndicators.length
+            )
+          : 0;
+
+      const subActions = cycleActions.filter((a) => a.unitId === sub.id);
+      const subExecAvg =
+        subActions.length > 0
+          ? Math.round(
+              subActions.reduce(
+                (acc, ap) => acc + evaluateActionPlanProgress(ap),
+                0
+              ) / subActions.length
+            )
+          : 0;
+
+      const subEvidences = cycleEvidences.filter((e) => e.unitId === sub.id);
+      const subHomolEv = subEvidences.filter(
+        (e) => e.status === 'homologado'
+      ).length;
+      const subPending =
+        opPlans.filter((p) => p.status === 'aguardando_homologacao').length +
+        subActions.filter((a) => a.status === 'aguardando_validacao_gestor')
+          .length +
+        subEvidences.filter(
+          (e) =>
+            e.status === 'em_validacao_n1' || e.status === 'em_homologacao_n2'
+        ).length;
+      const subOverdue = countOverduePhases(subActions, refDateIso);
+      const planStatus = resolveBestPlanStatus(opPlans);
+
+      let healthStatus: CommandHealthStatus = 'sem_plano';
+      if (opPlans.length > 0 || subActions.length > 0) {
+        if (subOverdue > 0) healthStatus = 'critico';
+        else if (
+          planStatus !== 'homologado' ||
+          subPending > 0 ||
+          (subActions.length > 0 && subExecAvg < 70)
+        ) {
+          healthStatus = 'atencao';
+        } else {
+          healthStatus = 'em_dia';
+        }
+      }
+
+      return {
+        unit: sub,
+        operationalPlans: opPlans,
+        planStatus,
+        indicators: opIndicators,
+        indicatorsAvgProgress: opIndAvg,
+        actionPlans: subActions,
+        count5w2h: subActions.filter(
+          (a) => (a.executionMethod || '5w2h') === '5w2h'
+        ).length,
+        countOkr: subActions.filter((a) => a.executionMethod === 'okr').length,
+        avgExecutionProgress: subExecAvg,
+        evidencesTotal: subEvidences.length,
+        evidencesHomologated: subHomolEv,
+        pendingCount: subPending,
+        overduePhasesCount: subOverdue,
+        healthStatus,
+      };
+    });
+
+    const subordinatesTotal = subordinates.length;
+    const subordinatesWithPlan = subordinates.filter(
+      (s) => s.operationalPlans.length > 0
+    ).length;
+    const subordinatesHomologated = subordinates.filter(
+      (s) => s.planStatus === 'homologado'
+    ).length;
+
+    const adhesionPercent =
+      subordinatesTotal > 0
+        ? Math.round((subordinatesWithPlan / subordinatesTotal) * 100)
+        : sectoralPlans.length > 0
+        ? 100
+        : 0;
+
+    const allOpIndicators = subordinates.flatMap((s) => s.indicators);
+    const operationalIndicatorsAvg =
+      allOpIndicators.length > 0
+        ? Math.round(
+            allOpIndicators.reduce(
+              (acc, ind) => acc + evaluatePlanIndicatorProgress(ind),
+              0
+            ) / allOpIndicators.length
+          )
+        : 0;
+
+    const allIndicators = [...sectoralIndicators, ...allOpIndicators];
+    const combinedIndicatorsAvg =
+      allIndicators.length > 0
+        ? Math.round(
+            allIndicators.reduce(
+              (acc, ind) => acc + evaluatePlanIndicatorProgress(ind),
+              0
+            ) / allIndicators.length
+          )
+        : 0;
+
+    // Collect all Action Plans & Evidences in this Command's subtree (avoiding duplicates)
+    const sectoralPlanIds = new Set(sectoralPlans.map((p) => p.id));
+    const allActionPlans = cycleActions.filter(
+      (a) => subtreeSet.has(a.unitId) || sectoralPlanIds.has(a.planId)
+    );
+    const actionPlanIdSet = new Set(allActionPlans.map((a) => a.id));
+    const allEvidences = cycleEvidences.filter(
+      (e) => subtreeSet.has(e.unitId) || actionPlanIdSet.has(e.actionPlanId)
+    );
+
+    const avgExecutionProgress =
+      allActionPlans.length > 0
+        ? Math.round(
+            allActionPlans.reduce(
+              (acc, ap) => acc + evaluateActionPlanProgress(ap),
+              0
+            ) / allActionPlans.length
+          )
+        : 0;
+
+    const evidencesHomologated = allEvidences.filter(
+      (e) => e.status === 'homologado'
+    ).length;
+
+    const allSubtreePlans = [
+      ...sectoralPlans,
+      ...subordinates.flatMap((s) => s.operationalPlans),
+    ];
+    const pendingApprovalsIda =
+      allSubtreePlans.filter((p) => p.status === 'aguardando_homologacao')
+        .length +
+      allActionPlans.filter((a) => a.status === 'aguardando_validacao_gestor')
+        .length;
+    const pendingValidationsN1 = allEvidences.filter(
+      (e) => e.status === 'em_validacao_n1'
+    ).length;
+    const pendingValidationsN2 = allEvidences.filter(
+      (e) => e.status === 'em_homologacao_n2'
+    ).length;
+    const totalPending =
+      pendingApprovalsIda + pendingValidationsN1 + pendingValidationsN2;
+    const overduePhasesCount = countOverduePhases(allActionPlans, refDateIso);
+
+    const hasActivity =
+      sectoralPlans.length > 0 ||
+      subordinatesWithPlan > 0 ||
+      allActionPlans.length > 0;
+
+    let healthStatus: CommandHealthStatus = 'sem_plano';
+    if (hasActivity) {
+      if (overduePhasesCount > 0) {
+        healthStatus = 'critico';
+      } else if (
+        totalPending > 0 ||
+        (subordinatesTotal > 0 && adhesionPercent < 50) ||
+        (allActionPlans.length > 0 && avgExecutionProgress < 70)
+      ) {
+        healthStatus = 'atencao';
+      } else {
+        healthStatus = 'em_dia';
+      }
+    }
+
+    return {
+      unit,
+      category,
+      ownedObjectiveCodes: ownedOesByUnit.get(unit.id) ?? [],
+      sectoralPlans,
+      sectoralPlanStatus,
+      sectoralIndicators,
+      sectoralIndicatorsAvg,
+      subordinates,
+      subordinatesTotal,
+      subordinatesWithPlan,
+      subordinatesHomologated,
+      adhesionPercent,
+      operationalIndicatorsAvg,
+      combinedIndicatorsAvg,
+      allActionPlans,
+      count5w2h: allActionPlans.filter(
+        (a) => (a.executionMethod || '5w2h') === '5w2h'
+      ).length,
+      countOkr: allActionPlans.filter((a) => a.executionMethod === 'okr').length,
+      avgExecutionProgress,
+      allEvidences,
+      evidencesHomologated,
+      pendingApprovalsIda,
+      pendingValidationsN1,
+      pendingValidationsN2,
+      totalPending,
+      overduePhasesCount,
+      hasActivity,
+      healthStatus,
+    };
+  });
 }

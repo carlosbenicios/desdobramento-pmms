@@ -445,6 +445,13 @@ export function StrategicMapSection({
               ) : null}
             </Link>
             <Link
+              href="/comandos"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-[#0B1F3A] transition hover:bg-slate-50"
+            >
+              <Building2 className="h-3.5 w-3.5 text-[#C89B3C]" />
+              Por Comando
+            </Link>
+            <Link
               href="/relatorios"
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
             >

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   ArrowDownUp,
   BarChart3,
+  Building2,
   ClipboardList,
   FileBadge2,
   FileCheck2,
@@ -17,13 +18,15 @@ import { ActionPlans5W2HPanel } from './ActionPlans5W2HPanel';
 import { EvidenceReportsPanel } from './EvidenceReportsPanel';
 import { DualValidationQueue } from './DualValidationQueue';
 import { VerticalAlignmentPanel } from './VerticalAlignmentPanel';
+import { CommandMonitoringPanel } from '@/components/comandos/CommandMonitoringPanel';
 
 type DesdobramentoTab =
   | 'planos'
   | '5w2h'
   | 'evidencias'
   | 'validacao'
-  | 'alinhamento';
+  | 'alinhamento'
+  | 'comandos';
 
 export function DesdobramentoView() {
   const {
@@ -53,7 +56,8 @@ export function DesdobramentoView() {
       tabParam === '5w2h' ||
       tabParam === 'evidencias' ||
       tabParam === 'validacao' ||
-      tabParam === 'alinhamento'
+      tabParam === 'alinhamento' ||
+      tabParam === 'comandos'
     ) {
       setActiveTab(tabParam);
     }
@@ -192,6 +196,19 @@ export function DesdobramentoView() {
             <ArrowDownUp className="h-3.5 w-3.5" />
             Alinhamento Vertical
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('comandos')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer ${
+              activeTab === 'comandos'
+                ? 'bg-[#0B1F3A] text-[#D9B052] shadow-xs'
+                : 'bg-sky-50 text-[#0B1F3A] ring-1 ring-sky-200 hover:bg-sky-100'
+            }`}
+          >
+            <Building2 className="h-3.5 w-3.5" />
+            Por Comando
+          </button>
         </div>
       </header>
 
@@ -214,10 +231,12 @@ export function DesdobramentoView() {
         <EvidenceReportsPanel initialActionPlanId={preselectedActionId} />
       ) : activeTab === 'validacao' ? (
         <DualValidationQueue />
-      ) : (
+      ) : activeTab === 'alinhamento' ? (
         <VerticalAlignmentPanel
           onNavigateTab={(tab) => setActiveTab(tab)}
         />
+      ) : (
+        <CommandMonitoringPanel embedded />
       )}
     </div>
   );
