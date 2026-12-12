@@ -629,7 +629,7 @@ export function TacticalPlansPanel({
               interligadas às IEs do PEI; cada <strong>Plano Operacional</strong>{' '}
               possui indicadores próprios e ações interligadas às{' '}
               <strong>Ações Setoriais</strong>, com execução via{' '}
-              <strong>5W2H ou OKR</strong> após homologação pela DPE.
+              <strong>5W2H</strong> após homologação pela DPE.
             </p>
           </div>
         </div>
@@ -838,7 +838,7 @@ export function TacticalPlansPanel({
 
                       {checked ? (
                         <div className="mt-3 grid grid-cols-1 gap-2.5 border-t border-slate-100 pt-2.5 md:grid-cols-12">
-                          <div className="md:col-span-5">
+                          <div className="md:col-span-7">
                             <label className="block text-[10px] font-bold uppercase text-slate-500">
                               Ação Operacional da OPM (interligada à {parentAsgn.actionCode})
                             </label>
@@ -853,33 +853,6 @@ export function TacticalPlansPanel({
                               placeholder="Descreva a ação operacional local da OPM..."
                               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
                             />
-                          </div>
-                          <div className="md:col-span-2">
-                            <label className="block text-[10px] font-bold uppercase text-slate-500">
-                              Execução
-                            </label>
-                            <div className="mt-1 grid grid-cols-2 rounded-lg border border-slate-300 bg-slate-50 p-0.5 text-[11px]">
-                              {(['5w2h', 'okr'] as const).map((m) => (
-                                <button
-                                  key={m}
-                                  type="button"
-                                  onClick={() =>
-                                    patchDraftConfig(parentAsgn.id, {
-                                      executionMethod: m,
-                                    })
-                                  }
-                                  className={`rounded-md py-1 font-bold uppercase transition cursor-pointer ${
-                                    cfg.executionMethod === m
-                                      ? m === 'okr'
-                                        ? 'bg-violet-700 text-white'
-                                        : 'bg-[#0B1F3A] text-[#D9B052]'
-                                      : 'text-slate-600'
-                                  }`}
-                                >
-                                  {m}
-                                </button>
-                              ))}
-                            </div>
                           </div>
                           <div className="md:col-span-3">
                             <label className="block text-[10px] font-bold uppercase text-slate-500">
@@ -1028,7 +1001,7 @@ export function TacticalPlansPanel({
 
                       {checked ? (
                         <div className="mt-3 grid grid-cols-1 gap-2.5 border-t border-slate-100 pt-2.5 md:grid-cols-12">
-                          <div className="md:col-span-5">
+                          <div className="md:col-span-7">
                             <label className="block text-[10px] font-bold uppercase text-slate-500">
                               Ação Setorial (interligada à {ie.code})
                             </label>
@@ -1043,33 +1016,6 @@ export function TacticalPlansPanel({
                               placeholder="Descreva a ação setorial da Diretoria / Comando..."
                               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
                             />
-                          </div>
-                          <div className="md:col-span-2">
-                            <label className="block text-[10px] font-bold uppercase text-slate-500">
-                              Execução
-                            </label>
-                            <div className="mt-1 grid grid-cols-2 rounded-lg border border-slate-300 bg-slate-50 p-0.5 text-[11px]">
-                              {(['5w2h', 'okr'] as const).map((m) => (
-                                <button
-                                  key={m}
-                                  type="button"
-                                  onClick={() =>
-                                    patchDraftConfig(ie.code, {
-                                      executionMethod: m,
-                                    })
-                                  }
-                                  className={`rounded-md py-1 font-bold uppercase transition cursor-pointer ${
-                                    cfg.executionMethod === m
-                                      ? m === 'okr'
-                                        ? 'bg-violet-700 text-white'
-                                        : 'bg-[#0B1F3A] text-[#D9B052]'
-                                      : 'text-slate-600'
-                                  }`}
-                                >
-                                  {m}
-                                </button>
-                              ))}
-                            </div>
                           </div>
                           <div className="md:col-span-3">
                             <label className="block text-[10px] font-bold uppercase text-slate-500">
@@ -1367,7 +1313,7 @@ export function TacticalPlansPanel({
                         className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B1F3A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#102A4C] cursor-pointer"
                       >
                         <Plus className="h-3.5 w-3.5 text-[#D9B052]" />
-                        Criar 5W2H / OKR
+                        Criar 5W2H
                       </button>
                     ) : null}
 
@@ -1382,7 +1328,7 @@ export function TacticalPlansPanel({
                       ) : (
                         <Download className="h-3.5 w-3.5 text-[#0B1F3A]" />
                       )}
-                      PDF Oficial
+                      Versão PDF
                     </button>
                   </div>
                 </div>
@@ -1635,7 +1581,6 @@ export function TacticalPlansPanel({
                     const pAsgn = pPlan?.assignments.find(
                       (pa) => pa.id === a.parentAssignmentId
                     );
-                    const method = a.executionMethod || '5w2h';
 
                     return (
                       <div
@@ -1647,15 +1592,9 @@ export function TacticalPlansPanel({
                             <span className="rounded bg-[#0B1F3A] px-1.5 py-0.5 text-[10px] font-extrabold text-[#D9B052]">
                               {a.actionCode}
                             </span>
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.2 text-[10px] font-extrabold uppercase ${
-                                method === 'okr'
-                                  ? 'border-violet-200 bg-violet-50 text-violet-800'
-                                  : 'border-indigo-200 bg-indigo-50 text-indigo-800'
-                              }`}
-                            >
+                            <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.2 text-[10px] font-extrabold uppercase text-indigo-800">
                               <Target className="h-2.5 w-2.5" />
-                              Execução via {method}
+                              Execução via 5W2H
                             </span>
                             <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-[#0B1F3A]">
                               {oe?.code} • {a.ieCode}

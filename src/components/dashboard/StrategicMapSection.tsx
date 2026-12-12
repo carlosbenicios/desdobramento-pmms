@@ -420,7 +420,7 @@ export function StrategicMapSection({
                 {contextStats.myActionsCount}
               </p>
               <p className="text-[10px] font-semibold text-slate-500">
-                5W2H / OKR
+                Planos 5W2H
               </p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-center">

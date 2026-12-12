@@ -270,41 +270,43 @@ export function RelatoriosView() {
       } else if (docNum === 6) {
         await downloadOfficialPdf({
           docKind: 'plano_acao_5w2h',
-          docCode: `PMMS-EXEC-${activeCycle.id}`,
-          docTypeLabel: 'CONSOLIDADO DE EXECUÇÃO (5W2H FASEADO E OKR)',
-          title: `Carteira de Planos de Ação 5W2H e OKRs — ${activeCycle.name}`,
+          docCode: `PMMS-5W2H-${activeCycle.id}`,
+          docTypeLabel: 'CONSOLIDADO DE EXECUÇÃO 5W2H (FASEADO)',
+          title: `Carteira de Planos de Ação 5W2H — ${activeCycle.name}`,
           unitHeader: activeUserUnit.headerTitle,
           cycleName: activeCycle.name,
           metadata: [
-            { label: 'Total de Execuções', value: String(cycleActionPlans.length) },
+            { label: 'Total de Planos 5W2H', value: String(cycleActionPlans.length) },
             {
-              label: 'Metodologias',
-              value: `${cycleActionPlans.filter((a) => (a.executionMethod || '5w2h') === '5w2h').length} em 5W2H • ${cycleActionPlans.filter((a) => a.executionMethod === 'okr').length} em OKR`,
+              label: 'Em Execução / Concluídos',
+              value: String(
+                cycleActionPlans.filter(
+                  (a) => a.status === 'em_execucao' || a.status === 'concluido'
+                ).length
+              ),
             },
           ],
           sections: [
             {
-              heading: 'Planos de Execução (5W2H Faseado e OKR)',
+              heading: 'Planos de Execução 5W2H (Regra A — Fases)',
               table: {
-                headers: ['Código', 'Método / IE', 'Ação / Objetivo (O)', 'Unidade', 'Avanço', 'Situação'],
-                colWidths: [17, 15, 34, 11, 10, 13],
+                headers: ['Código', 'IE', 'What (Ação)', 'Unidade', 'Avanço', 'Situação'],
+                colWidths: [18, 12, 36, 11, 10, 13],
                 rows:
                   cycleActionPlans.length > 0
                     ? cycleActionPlans.map((ap) => [
                         ap.docCode,
-                        `${(ap.executionMethod || '5w2h').toUpperCase()}\n${ap.ieCode}`,
-                        ap.executionMethod === 'okr'
-                          ? ap.okrObjective || ap.what
-                          : ap.what,
+                        ap.ieCode,
+                        ap.what,
                         getOrgUnit(ap.unitId)?.code || ap.unitId,
                         `${evaluateActionPlanProgress(ap)}%`,
                         ap.status.replaceAll('_', ' ').toUpperCase(),
                       ])
-                    : [['-', '-', 'Nenhum plano 5W2H ou OKR cadastrado.', '-', '0%', '-']],
+                    : [['-', '-', 'Nenhum plano 5W2H cadastrado.', '-', '0%', '-']],
               },
             },
           ],
-          filename: `PMMS_Planos_5W2H_OKR_${activeCycle.id}.pdf`,
+          filename: `PMMS_Execucao_5W2H_${activeCycle.id}.pdf`,
         });
       } else {
         await downloadOfficialPdf({
@@ -393,9 +395,9 @@ export function RelatoriosView() {
     {
       num: 6 as const,
       tag: 'EXECUÇÃO',
-      title: 'Execução 5W2H / OKR',
-      desc: 'Planos faseados 5W2H (Regra A) e OKRs com Key Results.',
-      count: `${cycleActionPlans.length} execuções`,
+      title: 'Execução 5W2H',
+      desc: 'Planos de ação faseados 5W2H e avanço físico (Regra A).',
+      count: `${cycleActionPlans.length} planos`,
     },
     {
       num: 7 as const,

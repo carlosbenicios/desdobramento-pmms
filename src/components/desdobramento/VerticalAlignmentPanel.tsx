@@ -12,7 +12,6 @@ import {
   Gauge,
   Loader2,
   Network,
-  Target,
 } from 'lucide-react';
 import { useStrategicData } from '@/components/providers/StrategicDataProvider';
 import {
@@ -68,7 +67,7 @@ export function VerticalAlignmentPanel({
     [objectiveEvaluations]
   );
 
-  // Helper to locate Doc 6 (5W2H / OKR) plans tied to an assignment or plan+IE
+  // Helper to locate 5W2H plans tied to an assignment or plan+IE
   const getExecutionsForAssignment = (
     plan: TacticalPlan,
     asgn: PlanInitiativeAssignment
@@ -106,12 +105,7 @@ export function VerticalAlignmentPanel({
       parentAsgnIdsWithOp.has(a.id)
     ).length;
 
-    const count5w2h = cycleActionPlans.filter(
-      (a) => (a.executionMethod || '5w2h') === '5w2h'
-    ).length;
-    const countOkr = cycleActionPlans.filter(
-      (a) => a.executionMethod === 'okr'
-    ).length;
+    const count5w2h = cycleActionPlans.length;
 
     const sectoralIndCount = sectoralPlans.reduce(
       (sum, p) => sum + (p.planIndicators?.length ?? 0),
@@ -128,7 +122,6 @@ export function VerticalAlignmentPanel({
       totalSectoralActions: allSectoralAssignments.length,
       sectoralWithOp,
       count5w2h,
-      countOkr,
       sectoralIndCount,
       operationalIndCount,
     };
@@ -297,7 +290,7 @@ export function VerticalAlignmentPanel({
         title: `Mapa de Alinhamento Estratégico-Setorial-Operacional — ${activeCycle.name}`,
         unitHeader: activeUserUnit.headerTitle,
         cycleName: activeCycle.name,
-        statusLabel: `${alignmentStats.iesWithSectoral}/${alignmentStats.scopedIesTotal} IEs desdobradas • ${alignmentStats.count5w2h} 5W2H / ${alignmentStats.countOkr} OKR`,
+        statusLabel: `${alignmentStats.iesWithSectoral}/${alignmentStats.scopedIesTotal} IEs desdobradas • ${alignmentStats.count5w2h} Planos 5W2H`,
         metadata: [
           {
             label: 'Recorte Analisado',
@@ -315,19 +308,19 @@ export function VerticalAlignmentPanel({
             value: `${alignmentStats.sectoralIndCount} Setoriais + ${alignmentStats.operationalIndCount} Operacionais`,
           },
           {
-            label: 'Metodologias de Execução',
-            value: `${alignmentStats.count5w2h} Planos 5W2H + ${alignmentStats.countOkr} OKRs`,
+            label: 'Execução 5W2H',
+            value: `${alignmentStats.count5w2h} Plano(s) 5W2H`,
           },
         ],
         sections: [
           {
-            heading: 'Cadeia de Alinhamento Vertical (3 Níveis + Execução 5W2H/OKR)',
+            heading: 'Cadeia de Alinhamento Vertical (3 Níveis + Execução 5W2H)',
             table: {
               headers: [
                 'PEI (OE / IE)',
                 'Plano Setorial (Ação)',
                 'Plano Operacional (Ação)',
-                'Execução (5W2H / OKR)',
+                'Execução 5W2H',
                 'Status',
               ],
               colWidths: [14, 26, 26, 22, 12],
@@ -366,7 +359,7 @@ export function VerticalAlignmentPanel({
             <p className="mt-1 text-xs text-slate-300">
               Visualize como cada Iniciativa Estratégica se desdobra em Ações e
               Indicadores Setoriais, interliga-se aos Planos Operacionais das OPMs e
-              é executada por <strong>5W2H</strong> ou <strong>OKR</strong>.
+              é executada por <strong>5W2H</strong>.
             </p>
           </div>
 
@@ -381,7 +374,7 @@ export function VerticalAlignmentPanel({
             ) : (
               <Download className="h-3.5 w-3.5" />
             )}
-            Exportar Matriz de Alinhamento (PDF)
+            Versão PDF
           </button>
         </div>
 
@@ -410,7 +403,7 @@ export function VerticalAlignmentPanel({
             </p>
             <p className="mt-1 text-xs font-semibold text-white">
               {operationalPlans.length} Planos • {alignmentStats.operationalIndCount} Indicadores •{' '}
-              {alignmentStats.count5w2h} 5W2H / {alignmentStats.countOkr} OKR
+              {alignmentStats.count5w2h} Planos 5W2H
             </p>
           </div>
         </div>
@@ -442,14 +435,11 @@ export function VerticalAlignmentPanel({
         </div>
         <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs">
           <p className="text-[11px] font-semibold text-slate-500">
-            Execuções (5W2H × OKR)
+            Execução 5W2H
           </p>
-          <p className="tabular-nums mt-1 text-2xl font-extrabold text-violet-700">
+          <p className="tabular-nums mt-1 text-2xl font-extrabold text-indigo-700">
             {alignmentStats.count5w2h}{' '}
-            <span className="text-xs font-bold text-slate-500">5W2H</span>
-            {' · '}
-            {alignmentStats.countOkr}{' '}
-            <span className="text-xs font-bold text-violet-600">OKR</span>
+            <span className="text-xs font-bold text-slate-500">plano(s) 5W2H</span>
           </p>
         </div>
         <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs">
@@ -635,14 +625,8 @@ export function VerticalAlignmentPanel({
                                   {sec.plan.docCode}
                                 </span>
                               </div>
-                              <span
-                                className={`rounded-full border px-2 py-0.2 text-[10px] font-extrabold uppercase ${
-                                  sec.assignment.executionMethod === 'okr'
-                                    ? 'border-violet-200 bg-violet-50 text-violet-800'
-                                    : 'border-indigo-200 bg-indigo-50 text-indigo-800'
-                                }`}
-                              >
-                                {sec.assignment.executionMethod || '5w2h'}
+                              <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.2 text-[10px] font-extrabold uppercase text-indigo-800">
+                                5W2H
                               </span>
                             </div>
 
@@ -672,32 +656,21 @@ export function VerticalAlignmentPanel({
                               </div>
                             ) : null}
 
-                            {/* Sectoral 5W2H / OKR Execution Cards */}
+                            {/* Sectoral 5W2H Execution Cards */}
                             {sec.executions.length > 0 ? (
                               <div className="flex flex-wrap gap-2 pt-1">
                                 {sec.executions.map((ex) => {
                                   const pct = evaluateActionPlanProgress(ex);
-                                  const isOkr = ex.executionMethod === 'okr';
                                   return (
                                     <div
                                       key={ex.id}
-                                      className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
-                                        isOkr
-                                          ? 'border-violet-200 bg-violet-50 text-violet-900'
-                                          : 'border-indigo-200 bg-white text-indigo-950'
-                                      }`}
+                                      className="inline-flex items-center gap-2 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-indigo-950"
                                     >
-                                      {isOkr ? (
-                                        <Target className="h-3 w-3 text-violet-700" />
-                                      ) : (
-                                        <ClipboardList className="h-3 w-3 text-indigo-700" />
-                                      )}
+                                      <ClipboardList className="h-3 w-3 text-indigo-700" />
                                       <span className="font-mono font-bold">
                                         {ex.docCode}
                                       </span>
-                                      <span className="uppercase">
-                                        [{isOkr ? 'OKR' : '5W2H'}]
-                                      </span>
+                                      <span className="uppercase">[5W2H]</span>
                                       <span className="tabular-nums rounded bg-white/80 px-1.5 py-0.2 font-extrabold">
                                         {pct}%
                                       </span>
@@ -738,14 +711,8 @@ export function VerticalAlignmentPanel({
                                         </span>
                                       </div>
                                       <div className="flex items-center gap-1.5">
-                                        <span
-                                          className={`rounded-full border px-2 py-0.2 text-[10px] font-extrabold uppercase ${
-                                            op.assignment.executionMethod === 'okr'
-                                              ? 'border-violet-200 bg-violet-50 text-violet-800'
-                                              : 'border-indigo-200 bg-white text-indigo-800'
-                                          }`}
-                                        >
-                                          {op.assignment.executionMethod || '5w2h'}
+                                        <span className="rounded-full border border-indigo-200 bg-white px-2 py-0.2 text-[10px] font-extrabold uppercase text-indigo-800">
+                                          5W2H
                                         </span>
                                         {op.homologatedEvidences > 0 ? (
                                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.2 text-[10px] font-bold text-emerald-800">
@@ -782,34 +749,22 @@ export function VerticalAlignmentPanel({
                                       </div>
                                     ) : null}
 
-                                    {/* Operational 5W2H / OKR Executions */}
+                                    {/* Operational 5W2H Executions */}
                                     {op.executions.length > 0 ? (
                                       <div className="flex flex-wrap gap-2 pt-1">
                                         {op.executions.map((ex) => {
                                           const pct =
                                             evaluateActionPlanProgress(ex);
-                                          const isOkr =
-                                            ex.executionMethod === 'okr';
                                           return (
                                             <div
                                               key={ex.id}
-                                              className={`inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
-                                                isOkr
-                                                  ? 'border-violet-300 bg-violet-50 text-violet-900'
-                                                  : 'border-emerald-200 bg-white text-emerald-950'
-                                              }`}
+                                              className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-950"
                                             >
-                                              {isOkr ? (
-                                                <Target className="h-3 w-3 text-violet-700" />
-                                              ) : (
-                                                <ClipboardList className="h-3 w-3 text-emerald-700" />
-                                              )}
+                                              <ClipboardList className="h-3 w-3 text-emerald-700" />
                                               <span className="font-mono font-bold">
                                                 {ex.docCode}
                                               </span>
-                                              <span className="uppercase">
-                                                [{isOkr ? 'OKR' : '5W2H'}]
-                                              </span>
+                                              <span className="uppercase">[5W2H]</span>
                                               <span className="tabular-nums rounded bg-slate-100 px-1.5 py-0.2 font-extrabold text-[#0B1F3A]">
                                                 {pct}%
                                               </span>
@@ -820,7 +775,7 @@ export function VerticalAlignmentPanel({
                                       </div>
                                     ) : (
                                       <p className="text-[11px] italic text-slate-500">
-                                        Aguardando criação de 5W2H ou OKR na aba Execução 5W2H / OKR.
+                                        Aguardando criação de plano na aba Execução 5W2H.
                                       </p>
                                     )}
                                   </div>

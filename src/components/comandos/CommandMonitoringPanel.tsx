@@ -257,7 +257,7 @@ export function CommandMonitoringPanel({
           },
           {
             label: 'Execuções & Pendências',
-            value: `${cmd.count5w2h} 5W2H / ${cmd.countOkr} OKR (${cmd.avgExecutionProgress}%) • ${cmd.evidencesHomologated}/${cmd.allEvidences.length} evid. homolog. • ${cmd.totalPending} pendência(s)`,
+            value: `${cmd.allActionPlans.length} Plano(s) 5W2H (${cmd.avgExecutionProgress}%) • ${cmd.evidencesHomologated}/${cmd.allEvidences.length} evid. homolog. • ${cmd.totalPending} pendência(s)`,
           },
         ],
         sections: [
@@ -290,7 +290,7 @@ export function CommandMonitoringPanel({
                       'OPM / Unidade',
                       'Plano Operacional',
                       'Indicadores',
-                      '5W2H / OKR',
+                      'Execução 5W2H',
                       'Evidências',
                       'Situação',
                     ],
@@ -302,7 +302,7 @@ export function CommandMonitoringPanel({
                         ? `${sub.indicatorsAvgProgress}% (${sub.indicators.length})`
                         : '-',
                       sub.actionPlans.length > 0
-                        ? `${sub.avgExecutionProgress}% (${sub.count5w2h}/${sub.countOkr})`
+                        ? `${sub.avgExecutionProgress}% (${sub.actionPlans.length})`
                         : 'Sem execução',
                       `${sub.evidencesHomologated}/${sub.evidencesTotal}`,
                       COMMAND_HEALTH_META[sub.healthStatus].shortLabel,
@@ -312,12 +312,12 @@ export function CommandMonitoringPanel({
               ]
             : []),
           {
-            heading: `Carteira de Execuções 5W2H e OKR (${cmd.allActionPlans.length})`,
+            heading: `Carteira de Execução 5W2H (${cmd.allActionPlans.length})`,
             table: {
               headers: [
-                'Código / Método',
+                'Código',
                 'Unidade / IE',
-                'Ação / Objetivo (O)',
+                'What (Ação)',
                 'Avanço',
                 'Situação',
               ],
@@ -325,15 +325,13 @@ export function CommandMonitoringPanel({
               rows:
                 cmd.allActionPlans.length > 0
                   ? cmd.allActionPlans.map((ap) => [
-                      `${ap.docCode}\n[${(ap.executionMethod || '5w2h').toUpperCase()}]`,
+                      ap.docCode,
                       `${getOrgUnit(ap.unitId)?.code || ap.unitId}\n${ap.ieCode}`,
-                      ap.executionMethod === 'okr'
-                        ? ap.okrObjective || ap.what
-                        : ap.what,
+                      ap.what,
                       `${evaluateActionPlanProgress(ap)}%`,
                       ap.status.replaceAll('_', ' ').toUpperCase(),
                     ])
-                  : [['-', '-', 'Nenhuma execução 5W2H ou OKR vinculada a este Comando.', '0%', '-']],
+                  : [['-', '-', 'Nenhum plano 5W2H vinculado a este Comando.', '0%', '-']],
             },
           },
         ],
@@ -379,7 +377,7 @@ export function CommandMonitoringPanel({
             </h1>
             <p className="mt-1 text-xs text-slate-600 sm:text-sm">
               Consolidação hierárquica pela LC nº 190/2014: acompanhe adesão das
-              OPMs subordinadas, indicadores próprios, avanço 5W2H/OKR e pendências
+              OPMs subordinadas, indicadores próprios, avanço 5W2H e pendências
               de cada Comando.
             </p>
           </div>
@@ -435,7 +433,7 @@ export function CommandMonitoringPanel({
                 </div>
                 <div className="rounded-xl border border-emerald-200/80 bg-white px-3 py-2">
                   <span className="text-[10px] font-semibold text-slate-500">
-                    Execução 5W2H / OKR
+                    Execução 5W2H
                   </span>
                   <p className="tabular-nums text-base font-extrabold text-indigo-700">
                     {myOwnOpmSummary.avgExecutionProgress}%
@@ -659,7 +657,7 @@ export function CommandMonitoringPanel({
 
             <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs">
               <p className="text-[11px] font-semibold text-slate-500">
-                Execução 5W2H / OKR &amp; Pendências
+                Execução 5W2H &amp; Pendências
               </p>
               <div className="mt-1 flex items-baseline justify-between gap-2">
                 <span className="tabular-nums text-2xl font-extrabold text-indigo-700">
@@ -813,14 +811,8 @@ export function CommandMonitoringPanel({
                                 {a.actionTitle}
                               </span>
                             </div>
-                            <span
-                              className={`rounded-full border px-2 py-0.2 text-[10px] font-extrabold uppercase ${
-                                a.executionMethod === 'okr'
-                                  ? 'border-violet-200 bg-violet-50 text-violet-800'
-                                  : 'border-indigo-200 bg-indigo-50 text-indigo-800'
-                              }`}
-                            >
-                              {a.executionMethod || '5w2h'}
+                            <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.2 text-[10px] font-extrabold uppercase text-indigo-800">
+                              5W2H
                             </span>
                           </div>
                         );
@@ -943,7 +935,7 @@ export function CommandMonitoringPanel({
                                 </div>
                                 <div className="rounded-lg border border-slate-100 bg-slate-50 px-2 py-1.5">
                                   <span className="block text-[9px] font-semibold uppercase text-slate-400">
-                                    5W2H / OKR
+                                    Execução 5W2H
                                   </span>
                                   <span className="tabular-nums font-extrabold text-indigo-700">
                                     {sub.actionPlans.length > 0
@@ -962,14 +954,9 @@ export function CommandMonitoringPanel({
                               </div>
 
                               <div className="flex flex-wrap items-center gap-1.5">
-                                {sub.count5w2h > 0 ? (
+                                {sub.actionPlans.length > 0 ? (
                                   <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800">
-                                    {sub.count5w2h} 5W2H
-                                  </span>
-                                ) : null}
-                                {sub.countOkr > 0 ? (
-                                  <span className="rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-bold text-violet-800">
-                                    {sub.countOkr} OKR
+                                    {sub.actionPlans.length} 5W2H
                                   </span>
                                 ) : null}
                                 {sub.pendingCount > 0 ? (
@@ -1008,15 +995,15 @@ export function CommandMonitoringPanel({
             </section>
           ) : null}
 
-          {/* BLOCO 3 — EXECUÇÕES (5W2H & OKR) E EVIDÊNCIAS DO COMANDO */}
+          {/* BLOCO 3 — EXECUÇÕES 5W2H E EVIDÊNCIAS DO COMANDO */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {/* Execuções 5W2H / OKR */}
+            {/* Execuções 5W2H */}
             <section className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-3">
               <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
                   <ClipboardList className="h-4 w-4 text-indigo-700" />
                   <h3 className="text-sm font-bold text-[#0B1F3A]">
-                    Execuções 5W2H e OKR ({selectedCommand.allActionPlans.length})
+                    Execuções 5W2H ({selectedCommand.allActionPlans.length})
                   </h3>
                 </div>
                 <Link
@@ -1029,13 +1016,12 @@ export function CommandMonitoringPanel({
 
               {selectedCommand.allActionPlans.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">
-                  Nenhuma execução 5W2H ou OKR vinculada a este Comando ainda.
+                  Nenhum plano 5W2H vinculado a este Comando ainda.
                 </p>
               ) : (
                 <div className="space-y-2.5">
                   {selectedCommand.allActionPlans.map((ap) => {
                     const pct = evaluateActionPlanProgress(ap);
-                    const isOkr = ap.executionMethod === 'okr';
                     return (
                       <div
                         key={ap.id}
@@ -1043,19 +1029,9 @@ export function CommandMonitoringPanel({
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span
-                              className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-extrabold uppercase ${
-                                isOkr
-                                  ? 'bg-violet-700 text-white'
-                                  : 'bg-[#0B1F3A] text-[#D9B052]'
-                              }`}
-                            >
-                              {isOkr ? (
-                                <Target className="h-2.5 w-2.5" />
-                              ) : (
-                                <ClipboardList className="h-2.5 w-2.5" />
-                              )}
-                              {isOkr ? 'OKR' : '5W2H'}
+                            <span className="inline-flex items-center gap-1 rounded bg-[#0B1F3A] px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-[#D9B052]">
+                              <ClipboardList className="h-2.5 w-2.5" />
+                              5W2H
                             </span>
                             <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-700 ring-1 ring-slate-200">
                               {getOrgUnit(ap.unitId)?.code || ap.unitId}
@@ -1069,13 +1045,11 @@ export function CommandMonitoringPanel({
                           </span>
                         </div>
                         <p className="text-xs font-bold text-slate-900">
-                          {isOkr ? ap.okrObjective || ap.what : ap.what}
+                          {ap.what}
                         </p>
                         <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
                           <div
-                            className={`h-full rounded-full ${
-                              isOkr ? 'bg-violet-600' : 'bg-emerald-600'
-                            }`}
+                            className="h-full rounded-full bg-emerald-600"
                             style={{ width: `${Math.min(100, pct)}%` }}
                           />
                         </div>
@@ -1192,7 +1166,7 @@ export function CommandMonitoringPanel({
             </div>
             <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs">
               <p className="text-[11px] font-semibold text-slate-500">
-                Avanço Médio (5W2H / OKR)
+                Avanço Médio (5W2H)
               </p>
               <p className="tabular-nums mt-1 text-2xl font-extrabold text-indigo-700">
                 {globalStats.avgExec}%
@@ -1411,7 +1385,7 @@ export function CommandMonitoringPanel({
                             <div className="mb-0.5 flex items-center justify-between">
                               <span className="inline-flex items-center gap-1 text-slate-500">
                                 <Target className="h-3 w-3 text-indigo-600" />
-                                5W2H / OKR
+                                Execução 5W2H
                               </span>
                               <span className="tabular-nums font-bold text-indigo-700">
                                 {cmd.avgExecutionProgress}%
@@ -1432,7 +1406,7 @@ export function CommandMonitoringPanel({
                       {/* Footer Badges */}
                       <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
                         <span className="rounded bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
-                          {cmd.count5w2h} 5W2H · {cmd.countOkr} OKR
+                          {cmd.allActionPlans.length} plano(s) 5W2H
                         </span>
                         <span className="rounded bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-800">
                           {cmd.evidencesHomologated}/{cmd.allEvidences.length} evid.
@@ -1479,7 +1453,7 @@ export function CommandMonitoringPanel({
                       <th className="px-3 py-3">Plano Setorial</th>
                       <th className="px-3 py-3 text-center">OPMs c/ Plano</th>
                       <th className="px-3 py-3 text-right">Indicadores</th>
-                      <th className="px-3 py-3 text-right">5W2H / OKR</th>
+                      <th className="px-3 py-3 text-right">Execução 5W2H</th>
                       <th className="px-3 py-3 text-center">Evidências</th>
                       <th className="px-3 py-3 text-center">Pend. / Atr.</th>
                       <th className="px-3 py-3 text-right">Situação</th>

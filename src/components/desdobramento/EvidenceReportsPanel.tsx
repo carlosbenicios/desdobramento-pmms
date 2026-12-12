@@ -548,7 +548,7 @@ export function EvidenceReportsPanel({
                   ) : (
                     <Download className="h-3.5 w-3.5 text-[#0B1F3A]" />
                   )}
-                  Exportar PDF Oficial
+                  Versão PDF
                 </button>
               </div>
 

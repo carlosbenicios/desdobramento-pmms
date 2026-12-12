@@ -94,11 +94,11 @@ export function DesdobramentoView() {
               </span>
             </div>
             <h1 className="mt-2 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
-              Planos Setoriais/Operacionais, 5W2H / OKR e Alinhamento Vertical
+              Planos Setoriais/Operacionais, 5W2H e Alinhamento Vertical
             </h1>
             <p className="mt-1 text-xs text-slate-600 sm:text-sm">
               Fluxo bidirecional completo: PEI (94 IEs) → Planos Setoriais e
-              Operacionais com indicadores próprios → Execução 5W2H ou OKR →
+              Operacionais com indicadores próprios → Execução 5W2H →
               Evidências → Validação N1/N2.
             </p>
           </div>
@@ -142,7 +142,7 @@ export function DesdobramentoView() {
             }`}
           >
             <ClipboardList className="h-3.5 w-3.5" />
-            Execução 5W2H / OKR ({cycleActionPlans.length})
+            Execução 5W2H ({cycleActionPlans.length})
             {workflowStats.actionPlansAwaitingGestor > 0 ? (
               <span className="tabular-nums rounded-full bg-amber-400 px-1.5 py-0.2 text-[10px] font-extrabold text-[#071426]">
                 {workflowStats.actionPlansAwaitingGestor}

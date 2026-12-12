@@ -92,7 +92,7 @@ export const ROLE_META: Record<
     scopeLabel: 'Setorial / Regional (Unidade + Vinculadas)',
     badgeClass: 'border-sky-200 bg-sky-50 text-sky-900',
     description:
-      'Cria Plano Setorial/Operacional em rol taxativo, designa Executor por IE, aprova Planos 5W2H/OKR (Ida) e valida Evidências em 1º Nível (Volta).',
+      'Cria Plano Setorial/Operacional em rol taxativo, designa Executor por IE, aprova Planos 5W2H (Ida) e valida Evidências em 1º Nível (Volta).',
   },
   executor: {
     id: 'executor',
@@ -102,7 +102,7 @@ export const ROLE_META: Record<
     scopeLabel: 'Local (Planos e Ações atribuídos à OPM)',
     badgeClass: 'border-emerald-200 bg-emerald-50 text-emerald-800',
     description:
-      'Elabora Planos de Ação 5W2H ou OKR, registra execução das fases/KRs e submete Relatórios de Evidências com lastro material.',
+      'Elabora Planos de Ação 5W2H faseados, registra execução das fases e submete Relatórios de Evidências com lastro material.',
   },
 };
 

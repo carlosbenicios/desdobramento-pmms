@@ -468,53 +468,43 @@ export function ObjectiveDrillDownModal({
                     </div>
                   </div>
 
-                  {/* Linked 5W2H / OKR Execution Plans */}
+                  {/* Linked 5W2H Execution Plans */}
                   <div className="space-y-2">
                     <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                       <ClipboardList className="h-3.5 w-3.5 text-indigo-600" />
-                      Planos de Execução 5W2H / OKR Vinculados ({activeIe.actionPlans.length})
+                      Planos de Execução 5W2H Vinculados ({activeIe.actionPlans.length})
                     </p>
                     {activeIe.actionPlans.length === 0 ? (
                       <p className="rounded-xl border border-dashed border-slate-300 bg-white p-3 text-xs text-slate-500">
-                        Nenhum Plano 5W2H ou OKR cadastrado para esta IE ainda.
+                        Nenhum Plano 5W2H cadastrado para esta IE ainda.
                       </p>
                     ) : (
-                      activeIe.actionPlans.map(({ plan, phaseProgress }) => {
-                        const isOkr = plan.executionMethod === 'okr';
-                        return (
-                          <div
-                            key={plan.id}
-                            className="rounded-xl border border-slate-200 bg-white p-3 text-xs space-y-1.5"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex items-center gap-1.5">
-                                <span
-                                  className={`rounded px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${
-                                    isOkr
-                                      ? 'bg-violet-700 text-white'
-                                      : 'bg-[#0B1F3A] text-[#D9B052]'
-                                  }`}
-                                >
-                                  {isOkr ? 'OKR' : '5W2H'}
-                                </span>
-                                <span className="font-mono font-bold text-[#0B1F3A]">
-                                  {plan.docCode}
-                                </span>
-                              </div>
-                              <span className="tabular-nums rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800 ring-1 ring-emerald-200">
-                                {isOkr ? 'Avanço OKR' : 'Execução Fases (Regra A)'}:{' '}
-                                {phaseProgress}%
+                      activeIe.actionPlans.map(({ plan, phaseProgress }) => (
+                        <div
+                          key={plan.id}
+                          className="rounded-xl border border-slate-200 bg-white p-3 text-xs space-y-1.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <span className="rounded bg-[#0B1F3A] px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-[#D9B052]">
+                                5W2H
+                              </span>
+                              <span className="font-mono font-bold text-[#0B1F3A]">
+                                {plan.docCode}
                               </span>
                             </div>
-                            <p className="font-semibold text-slate-800">
-                              {isOkr ? plan.okrObjective || plan.what : plan.what}
-                            </p>
-                            <p className="text-[11px] text-slate-500">
-                              Responsável: {plan.who} • Prazo: {plan.whenStart} a {plan.whenEnd}
-                            </p>
+                            <span className="tabular-nums rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800 ring-1 ring-emerald-200">
+                              Execução Fases (Regra A): {phaseProgress}%
+                            </span>
                           </div>
-                        );
-                      })
+                          <p className="font-semibold text-slate-800">
+                            {plan.what}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            Responsável: {plan.who} • Prazo: {plan.whenStart} a {plan.whenEnd}
+                          </p>
+                        </div>
+                      ))
                     )}
                   </div>
 

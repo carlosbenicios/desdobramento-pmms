@@ -107,6 +107,7 @@ function mergeCycleConfigs(
 function hydrateWithDefaults(raw: Partial<StrategicStoreState>): StrategicStoreState {
   const isLegacyV1 = (raw.schemaVersion ?? 1) < 2;
   const isLegacyPreV7 = (raw.schemaVersion ?? 1) < 7;
+  const isLegacyPreV8 = (raw.schemaVersion ?? 1) < 8;
   const isDemo = Boolean(raw.isDemoData);
   const nowIso =
     typeof raw.updatedAt === 'string'
@@ -176,7 +177,7 @@ function hydrateWithDefaults(raw: Partial<StrategicStoreState>): StrategicStoreS
   };
 
   const demoWorkflow =
-    isDemo && isLegacyPreV7 ? createDemoWorkflowSeed(nowIso) : null;
+    isDemo && isLegacyPreV8 ? createDemoWorkflowSeed(nowIso) : null;
 
   const rawTacticalPlans = Array.isArray(raw.tacticalPlans)
     ? raw.tacticalPlans.map((p) => ({
@@ -190,7 +191,7 @@ function hydrateWithDefaults(raw: Partial<StrategicStoreState>): StrategicStoreS
             a.actionCode ||
             `${p.kind === 'setorial' ? 'AS' : 'AO'}-${p.unitId}-${String(idx + 1).padStart(2, '0')}`,
           actionTitle: a.actionTitle || `Ação vinculada à ${a.ieCode}`,
-          executionMethod: a.executionMethod || '5w2h',
+          executionMethod: '5w2h' as const,
         })),
       }))
     : [];
@@ -200,7 +201,7 @@ function hydrateWithDefaults(raw: Partial<StrategicStoreState>): StrategicStoreS
         ...ap,
         unitId: normalizeLegacyUnitId(ap.unitId),
         ownerUnitId: normalizeLegacyUnitId(ap.ownerUnitId),
-        executionMethod: ap.executionMethod || '5w2h',
+        executionMethod: '5w2h' as const,
       }))
     : [];
 
