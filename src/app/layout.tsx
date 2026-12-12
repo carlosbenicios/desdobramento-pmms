@@ -11,7 +11,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: 'Monitoramento DDE 2026–2027 | PMMS — Portaria Nº 002/GABCMTG/2025',
+  title: 'Monitoramento DDE 2026–2027 | PMMS',
   description:
     'Ferramenta institucional de acompanhamento e inserção de indicadores do Desdobramento Estratégico (DDE 2026-2027) da Polícia Militar de Mato Grosso do Sul.',
 };
